@@ -6,10 +6,10 @@ on:
     inputs:
       ref:
         description: "Branch, tag, or commit to snapshot (e.g. main, v8, demo-v10)"
-        required: true
-        default: "main"
+        required: false
+        default: ""
       version:
-        description: "Folder name for the snapshot (e.g. v9). Leave blank to auto-detect."
+        description: "Folder name for the snapshot (e.g. v12). Leave blank to auto-detect."
         required: false
         default: ""
       label:
@@ -22,7 +22,6 @@ on:
         default: ""
 permissions:
   contents: read
-  actions: read
 concurrency:
   group: pages
   cancel-in-progress: false
@@ -40,17 +39,11 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
       - name: Checkout workflow scripts
+        if: github.event_name == 'workflow_dispatch' && inputs.ref != ''
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: main
           path: workflow-src
-          fetch-depth: 1
-          persist-credentials: false
-      - name: Checkout showcase branch
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          ref: showcase
-          path: showcase
           fetch-depth: 1
           persist-credentials: false
       - name: Checkout signed APT repository
@@ -61,7 +54,7 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
       - name: Checkout snapshot
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.ref != ''
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ inputs.ref }}
@@ -69,16 +62,17 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
       - name: Snapshot commit
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name == 'workflow_dispatch' && inputs.ref != ''
         id: snapshot
         run: |
           echo "sha=$(git -C snapshot rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "date=$(git -C snapshot log -1 --format=%cI)" >> "$GITHUB_OUTPUT"
       - name: Build showcase
+        if: github.event_name == 'workflow_dispatch' && inputs.ref != ''
         id: build
         env:
           SNAPSHOT_DIR: snapshot
-          SHOWCASE_DIR: showcase
+          SHOWCASE_DIR: dist/showcase
           VERSION: ${{ inputs.version }}
           LABEL: ${{ inputs.label }}
           DESCRIPTION: ${{ inputs.description }}
@@ -86,23 +80,23 @@ jobs:
           COMMIT: ${{ steps.snapshot.outputs.sha || github.sha }}
           COMMITTED_AT: ${{ steps.snapshot.outputs.date }}
         run: node workflow-src/scripts/build-showcase.mjs
-      - name: Commit showcase branch
-        working-directory: showcase
+      - name: Commit showcase snapshot to main
+        if: github.event_name == 'workflow_dispatch' && inputs.ref != ''
+        working-directory: dist
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
+          git add -A showcase
           if git diff --cached --quiet; then echo "No showcase changes"; exit 0; fi
           git commit -m "showcase: update ${{ steps.build.outputs.version || 'gallery' }}"
           auth_header="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
-          git -c "http.extraheader=AUTHORIZATION: basic $auth_header" push origin HEAD:showcase
+          git -c "http.extraheader=AUTHORIZATION: basic $auth_header" push origin HEAD:main
       - name: Assemble site
         run: |
           rm -rf dist/.git dist/.github dist/scripts dist/tests dist/docs dist/desktop dist/todo.md dist/SNAPSHOTS.md dist/node_modules
-          rm -rf showcase/.git apt-repo/.git
-          cp -R showcase dist/showcase
+          rm -rf apt-repo/.git
           mkdir -p dist/apt
           if [ -f apt-repo/apt/ubuntu-24.04/InRelease ] && [ -f apt-repo/apt/ubuntu-26.04/InRelease ]; then
             cp -R apt-repo/apt/. dist/apt/

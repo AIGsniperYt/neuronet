@@ -1,0 +1,188 @@
+<div id="dataObservatory" class="nn-cloud-sync">
+  <style>
+    .nn-cloud-sync { max-width:1100px; height:100%; min-height:0; box-sizing:border-box; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; touch-action:pan-y; margin:0 auto; padding:22px; color:var(--text-main); }
+    .nn-cloud-head { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; margin-bottom:18px; }
+    .nn-cloud-head h1 { font-size:1.55rem; font-weight:750; margin:0 0 5px; }
+    .nn-cloud-head p,.nn-cloud-sync p { color:var(--text-muted); font-size:var(--text-sm); line-height:1.5; }
+    .nn-cloud-actions { display:flex; gap:8px; flex-wrap:wrap; }
+    .nn-cloud-sync button { border:1px solid var(--glass-border); border-radius:9px; padding:8px 12px; background:var(--glass-surface); color:var(--text-main); cursor:pointer; }
+    .nn-cloud-sync button:hover { border-color:var(--accent); }
+    .nn-cloud-sync button:disabled { opacity:.55; cursor:wait; }
+    .nn-cloud-primary { background:var(--accent)!important; color:#05251b!important; border-color:transparent!important; font-weight:700; }
+    .nn-cloud-notice { padding:12px 14px; border-radius:10px; background:var(--glass-surface); border:1px solid var(--glass-border); margin-bottom:14px; font-size:var(--text-sm); line-height:1.5; }
+    .nn-cloud-notice[data-state="error"],.nn-cloud-notice[data-state="conflict"] { border-color:rgba(239,150,90,.55); }
+    .nn-cloud-notice[data-state="synced"] { border-color:rgba(45,205,145,.35); }
+    .nn-cloud-progress { padding:11px 13px; margin:-4px 0 14px; border:1px solid var(--glass-border); border-radius:9px; background:var(--panel-bg); }
+    .nn-cloud-progress-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:8px; font-size:var(--text-sm); }
+    .nn-cloud-progress-head strong { font-variant-numeric:tabular-nums; }
+    .nn-cloud-progress-track { height:6px; border-radius:99px; overflow:hidden; background:rgba(var(--text-rgb),.10); }
+    .nn-cloud-progress-fill { width:0; height:100%; border-radius:inherit; background:var(--accent); transition:width .12s ease; }
+    .nn-cloud-progress-fill.indeterminate { width:32%; animation:nn-cloud-progress 1.15s ease-in-out infinite alternate; }
+    @keyframes nn-cloud-progress { from { transform:translateX(0); } to { transform:translateX(210%); } }
+    .nn-cloud-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-bottom:14px; }
+    .nn-cloud-card,.nn-cloud-panel { border:1px solid var(--glass-border); border-radius:12px; background:var(--panel-bg); padding:14px; min-width:0; }
+    .nn-cloud-label { color:var(--text-muted); font-size:var(--text-xs); }
+    .nn-cloud-value { display:block; font-size:1.35rem; font-weight:750; font-variant-numeric:tabular-nums; margin:5px 0 2px; }
+    .nn-cloud-section { margin-top:14px; }
+    .nn-cloud-section h2 { font-size:1rem; font-weight:700; margin:0 0 6px; }
+    .nn-cloud-section-head { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:8px; }
+    .nn-cloud-count { color:var(--text-muted); font-size:var(--text-xs); }
+    .nn-cloud-table-wrap { overflow-x:auto; }
+    .nn-cloud-sync table { width:100%; border-collapse:collapse; font-size:var(--text-sm); }
+    .nn-cloud-sync th,.nn-cloud-sync td { padding:9px 8px; text-align:left; border-bottom:1px solid var(--glass-border); }
+    .nn-cloud-sync th { color:var(--text-muted); font-weight:650; white-space:nowrap; }
+    .nn-cloud-sync td:last-child,.nn-cloud-sync th:last-child { text-align:right; }
+    .nn-cloud-sync .nn-mono { font-variant-numeric:tabular-nums; }
+    .nn-cloud-sync .nn-muted { color:var(--text-muted); }
+    .nn-cloud-id { max-width:300px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:block; }
+    .nn-cloud-badge { display:inline-flex; padding:4px 8px; border-radius:7px; border:1px solid var(--glass-border); font-size:var(--text-xs); white-space:nowrap; }
+    .nn-cloud-badge[data-state="synced"] { color:#58d6a0; }
+    .nn-cloud-badge[data-state="conflict"],.nn-cloud-badge[data-state="error"] { color:#e7aa70; }
+    .nn-cloud-badge[data-state="pending"] { color:var(--text-muted); }
+    .nn-cloud-conflicts { display:grid; gap:8px; }
+    .nn-cloud-conflict-group { border:1px solid var(--glass-border); border-radius:10px; padding:10px; }
+    .nn-cloud-conflict-group > summary { cursor:pointer; display:flex; align-items:center; gap:9px; padding:3px 2px 9px; }
+    .nn-cloud-conflict-group .nn-cloud-conflicts { margin-top:6px; }
+    .nn-cloud-recovery-dialog,.nn-cloud-action-dialog {
+      /* Let the browser's top-layer dialog centre itself. A translated fixed
+         dialog can be offset by transformed app/tool ancestors in some browsers. */
+      position:fixed; inset:0; margin:auto; transform:none;
+      max-height:calc(100dvh - 28px); overflow-y:auto; box-sizing:border-box;
+      border:1px solid var(--glass-border); border-radius:14px;
+      background:var(--panel-bg); color:var(--text-main); box-shadow:0 24px 80px rgba(0,0,0,.38);
+    }
+    .nn-cloud-recovery-dialog[open],.nn-cloud-action-dialog[open] { display:block; }
+    .nn-cloud-recovery-dialog { width:min(540px,calc(100vw - 28px)); max-width:540px; padding:0; }
+    .nn-cloud-action-dialog { width:min(580px,calc(100vw - 28px)); max-width:580px; padding:0; }
+    .nn-cloud-recovery-dialog::backdrop,.nn-cloud-action-dialog::backdrop { background:rgba(3,10,17,.72); backdrop-filter:blur(5px); }
+    .nn-cloud-recovery-dialog-inner,.nn-cloud-action-dialog-inner { padding:22px; }
+    .nn-cloud-recovery-dialog h2,.nn-cloud-action-dialog h2 { margin:0 0 10px; font-size:1.12rem; }
+    .nn-cloud-recovery-dialog p,.nn-cloud-action-dialog p { margin:0 0 14px; line-height:1.55; }
+    .nn-cloud-recovery-dialog-actions { display:grid; gap:8px; }
+    .nn-cloud-recovery-dialog .nn-cloud-danger,.nn-cloud-action-dialog .nn-cloud-danger { border-color:rgba(220,105,105,.6); color:var(--text-main); font-weight:750; }
+    .nn-cloud-recovery-dialog .nn-cloud-dismiss { margin-top:10px; width:100%; }
+    .nn-cloud-action-confirm-warning { padding:11px 12px; border:1px solid rgba(220,105,105,.38); border-radius:9px; background:rgba(220,105,105,.07); }
+    .nn-cloud-action-confirm-label { display:grid; gap:7px; margin-top:16px; color:var(--text-main); font-size:var(--text-sm); font-weight:650; }
+    .nn-cloud-action-confirm-label strong { color:var(--accent); font-family:ui-monospace,monospace; letter-spacing:.04em; }
+    .nn-cloud-action-confirm-label input { width:100%; box-sizing:border-box; padding:11px 12px; border:1px solid var(--glass-border); border-radius:9px; background:var(--field-surface); color:var(--text-main); font:inherit; font-size:16px; }
+    .nn-cloud-action-confirm-buttons { display:flex; justify-content:flex-end; gap:9px; margin-top:18px; }
+    .nn-cloud-action-confirm-buttons button { min-width:108px; }
+    .nn-cloud-action-confirm-buttons button:disabled { opacity:.45; cursor:not-allowed; }
+    .nn-cloud-recovery-checkpoint { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:10px 12px; margin:10px 0 14px; border:1px solid var(--glass-border); border-radius:9px; }
+    .nn-cloud-recovery-checkpoint p { margin:0; }
+    .nn-cloud-recovery-checkpoint button { border-color:rgba(220,105,105,.55); }
+    .nn-cloud-conflict { border:1px solid var(--glass-border); border-radius:10px; padding:12px; }
+    .nn-cloud-conflict pre { max-height:240px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; padding:9px; border:1px solid var(--glass-border); border-radius:8px; background:var(--field-surface); font-size:var(--text-xs); }
+    .nn-cloud-conflict-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+    .nn-cloud-details { margin-top:14px; }
+    .nn-cloud-details summary { cursor:pointer; color:var(--text-muted); font-size:var(--text-sm); }
+    .nn-cloud-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:12px; }
+    .nn-cloud-metric { border:1px solid var(--glass-border); border-radius:9px; padding:10px; }
+    .nn-cloud-metric strong { display:block; margin-top:4px; font-variant-numeric:tabular-nums; }
+    @media(max-width:760px) {
+      .nn-cloud-sync { padding:14px; }
+      .nn-cloud-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .nn-cloud-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .nn-cloud-head { flex-direction:column; }
+      .nn-cloud-id { max-width:170px; }
+    }
+  </style>
+
+  <header class="nn-cloud-head">
+    <div>
+      <h1>Cloud Sync</h1>
+      <p>Compare this device with the cloud, see what is still waiting, and resolve any competing edits.</p>
+    </div>
+    <div class="nn-cloud-actions">
+      <button id="obsSyncNow" type="button" class="nn-cloud-primary"><i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i> Sync now</button>
+      <button id="obsRefresh" type="button"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Refresh view</button>
+    </div>
+  </header>
+
+  <div id="obsNotice" class="nn-cloud-notice" data-state="idle" aria-live="polite">Reading the local sync queue…</div>
+  <div id="obsProgress" class="nn-cloud-progress" hidden aria-live="polite">
+    <div class="nn-cloud-progress-head"><span id="obsProgressLabel">Synchronising…</span><strong id="obsProgressCount"></strong></div>
+    <div class="nn-cloud-progress-track"><div id="obsProgressFill" class="nn-cloud-progress-fill"></div></div>
+  </div>
+
+  <div class="nn-cloud-grid" id="obsSummary">
+    <div class="nn-cloud-card"><span class="nn-cloud-label">Waiting to sync</span><strong class="nn-cloud-value">—</strong></div>
+    <div class="nn-cloud-card"><span class="nn-cloud-label">Records in the cloud</span><strong class="nn-cloud-value">—</strong></div>
+    <div class="nn-cloud-card"><span class="nn-cloud-label">Conflicts</span><strong class="nn-cloud-value">—</strong></div>
+    <div class="nn-cloud-card"><span class="nn-cloud-label">Cloud revision</span><strong class="nn-cloud-value">—</strong></div>
+  </div>
+
+  <section class="nn-cloud-panel nn-cloud-section">
+    <div class="nn-cloud-section-head">
+      <div><h2>Change queue</h2><p>These are real pending operations from this browser's durable outbox. Record contents are not shown.</p></div>
+      <span id="obsQueueCount" class="nn-cloud-count">Loading…</span>
+    </div>
+    <div class="nn-cloud-table-wrap">
+      <table>
+        <thead><tr><th>Change</th><th>Collection</th><th>Record ID</th><th>Queued</th><th>Status</th></tr></thead>
+        <tbody id="obsQueueRows"><tr><td colspan="5" class="nn-muted">Loading…</td></tr></tbody>
+      </table>
+    </div>
+    <p id="obsQueueMore" class="nn-muted"></p>
+  </section>
+
+  <section class="nn-cloud-panel nn-cloud-section">
+    <div class="nn-cloud-section-head">
+      <div><h2>Recently acknowledged</h2><p>Records this device has successfully saved to the cloud. “v” is that record’s version; “r” is the account-wide change revision.</p></div>
+      <span id="obsSyncedCount" class="nn-cloud-count"></span>
+    </div>
+    <div class="nn-cloud-table-wrap">
+      <table>
+        <thead><tr><th>Change</th><th>Collection</th><th>Record ID</th><th>Acknowledged</th><th>Record version · account revision</th></tr></thead>
+        <tbody id="obsSyncedRows"><tr><td colspan="5" class="nn-muted">Loading…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <dialog id="obsRecoveryDialog" class="nn-cloud-recovery-dialog" aria-labelledby="obsRecoveryTitle">
+    <div class="nn-cloud-recovery-dialog-inner">
+      <h2 id="obsRecoveryTitle">Sync conflict detected</h2>
+      <p>Your local data and cloud data are both preserved. Choose which dataset should win, or inspect individual conflicts. Ordinary Sync remains merge-safe.</p>
+      <div class="nn-cloud-recovery-dialog-actions">
+        <button id="obsForcePushLocal" class="nn-cloud-danger" type="button">Force Push · This device wins</button>
+        <button id="obsRestoreCloud" type="button">Restore · Cloud wins</button>
+        <button id="obsReviewConflicts" type="button">Review individual conflicts</button>
+      </div>
+      <p id="obsRecoveryAvailability" class="nn-muted" hidden></p>
+      <button id="obsRecoveryDismiss" class="nn-cloud-dismiss" type="button">Not now</button>
+    </div>
+  </dialog>
+
+  <dialog id="obsActionConfirmDialog" class="nn-cloud-action-dialog" aria-labelledby="obsActionConfirmTitle" aria-describedby="obsActionConfirmImpact obsActionConfirmWarning">
+    <div class="nn-cloud-action-dialog-inner">
+      <h2 id="obsActionConfirmTitle">Confirm recovery action</h2>
+      <p id="obsActionConfirmImpact"></p>
+      <p id="obsActionConfirmWarning" class="nn-cloud-action-confirm-warning"></p>
+      <label class="nn-cloud-action-confirm-label" for="obsActionConfirmInput">
+        <span>Type <strong id="obsActionConfirmPhrase"></strong> to authorise this action</span>
+        <input id="obsActionConfirmInput" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      </label>
+      <div class="nn-cloud-action-confirm-buttons">
+        <button id="obsActionConfirmCancel" type="button">Cancel</button>
+        <button id="obsActionConfirmButton" class="nn-cloud-danger" type="button" disabled>Confirm</button>
+      </div>
+    </div>
+  </dialog>
+
+  <section id="obsConflictSection" class="nn-cloud-panel nn-cloud-section" hidden>
+    <div class="nn-cloud-section-head">
+      <div><h2 id="obsConflictTitle">Conflicts requiring a decision</h2><p id="obsConflictDescription">Both copies are preserved. Resolve genuine competing edits individually, or use a guarded whole-dataset recovery action.</p></div>
+      <button id="obsOpenRecovery" type="button" hidden>Whole-dataset recovery</button>
+    </div>
+    <div id="obsCheckpointPanel" class="nn-cloud-recovery-checkpoint" hidden>
+      <p id="obsCheckpointDescription">A one-step cloud recovery checkpoint is available.</p>
+      <button id="obsUndoReplacement" type="button">Undo last cloud replacement</button>
+    </div>
+    <div id="obsConflictList" class="nn-cloud-conflicts"></div>
+  </section>
+
+  <details class="nn-cloud-panel nn-cloud-details">
+    <summary>Cloud connection and storage diagnostics</summary>
+    <div id="obsCloudDiagnostics"><p class="nn-muted">Checking the authenticated cloud endpoint…</p></div>
+  </details>
+</div>

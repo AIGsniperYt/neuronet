@@ -1,0 +1,1390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NeuroNet — Version History</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<style>
+*, *::before, *::after {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+:root {
+    --forest-floor: #04140d;
+    --forest-understory: #071f14;
+    --forest-canopy: #0b2e1f;
+    --forest-light: #145a32;
+    --emerald: #4cff9a;
+    --emerald-soft: rgba(76, 255, 154, 0.35);
+    --emerald-glow: rgba(76, 255, 154, 0.2);
+    --text-primary: #dff5ea;
+    --text-soft: rgba(223, 245, 234, 0.85);
+    --text-muted: rgba(223, 245, 234, 0.55);
+    --glass-bg: rgba(7, 31, 20, 0.55);
+    --glass-bg-strong: rgba(4, 20, 13, 0.7);
+    --glass-border: rgba(76, 255, 154, 0.12);
+    --glass-border-hover: rgba(76, 255, 154, 0.3);
+    --line-subtle: rgba(255, 255, 255, 0.06);
+    --line-visible: rgba(255, 255, 255, 0.12);
+    --shadow-sm: rgba(0, 0, 0, 0.2);
+    --shadow-md: rgba(0, 0, 0, 0.35);
+    --shadow-lg: rgba(0, 0, 0, 0.5);
+    --emerald-rgb: 76, 255, 154;
+    --card-bg: rgba(7,31,20,0.92);
+    --card-bg-soft: rgba(7,31,20,0.88);
+    --panel-bg: rgba(4,20,13,0.85);
+    --input-bg: rgba(7,31,20,0.4);
+}
+
+:root[data-theme="alpine"] {
+    --forest-floor: #041718;
+    --forest-understory: #072526;
+    --forest-canopy: #0b3536;
+    --forest-light: #1a6b6a;
+    --emerald: #5dffe1;
+    --emerald-soft: rgba(93, 255, 225, 0.35);
+    --emerald-glow: rgba(93, 255, 225, 0.2);
+    --emerald-rgb: 93, 255, 225;
+    --text-primary: #e6fbf8;
+    --text-soft: rgba(230, 251, 248, 0.85);
+    --text-muted: rgba(230, 251, 248, 0.55);
+    --glass-bg: rgba(7, 37, 38, 0.55);
+    --glass-bg-strong: rgba(4, 23, 24, 0.7);
+    --glass-border: rgba(93, 255, 225, 0.12);
+    --glass-border-hover: rgba(93, 255, 225, 0.3);
+    --card-bg: rgba(7,37,38,0.92);
+    --card-bg-soft: rgba(7,37,38,0.88);
+    --panel-bg: rgba(4,23,24,0.85);
+    --input-bg: rgba(7,37,38,0.4);
+}
+
+:root[data-theme="purple"] {
+    --forest-floor: #11001c;
+    --forest-understory: #290025;
+    --forest-canopy: #35012c;
+    --forest-light: #4f0147;
+    --emerald: #ff5f9a;
+    --emerald-soft: rgba(255, 95, 154, 0.35);
+    --emerald-glow: rgba(255, 95, 154, 0.2);
+    --emerald-rgb: 255, 95, 154;
+    --text-primary: #e1d0ea;
+    --text-soft: rgba(225, 208, 234, 0.85);
+    --text-muted: rgba(225, 208, 234, 0.55);
+    --glass-bg: rgba(41, 0, 37, 0.55);
+    --glass-bg-strong: rgba(17, 0, 28, 0.7);
+    --glass-border: rgba(255, 95, 154, 0.12);
+    --glass-border-hover: rgba(255, 95, 154, 0.3);
+    --card-bg: rgba(41,0,37,0.92);
+    --card-bg-soft: rgba(41,0,37,0.88);
+    --panel-bg: rgba(17,0,28,0.85);
+    --input-bg: rgba(41,0,37,0.4);
+}
+
+html {
+    scroll-behavior: smooth;
+    overflow-x: hidden;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+html::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+}
+
+body {
+    font-family: 'Sora', sans-serif;
+    font-weight: 400;
+    background: linear-gradient(180deg, var(--forest-understory) 0%, var(--forest-floor) 100%);
+    color: var(--text-primary);
+    line-height: 1.7;
+    min-height: 100vh;
+    overflow-x: hidden;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+body::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+}
+
+body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9999;
+    opacity: 0.035;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    background-repeat: repeat;
+    background-size: 256px 256px;
+}
+
+#neuralCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 0;
+    background: var(--forest-floor);
+}
+
+#scrollProgress {
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--emerald), var(--forest-light));
+    z-index: 1001;
+    width: 0%;
+    transition: width 0.05s linear;
+    box-shadow: 0 0 10px var(--emerald-glow);
+}
+
+#scrollProgress::after {
+    content: '';
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 6px;
+    height: 6px;
+    background: var(--emerald);
+    border-radius: 50%;
+    box-shadow: 0 0 12px var(--emerald-glow);
+}
+
+h1, h2, h3 {
+    font-family: 'Sora', sans-serif;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+}
+
+.container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 24px;
+    position: relative;
+    z-index: 1;
+}
+
+.section-title {
+    font-size: 2.6rem;
+    text-align: center;
+    margin-bottom: 56px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+}
+
+.section-title::before,
+.section-title::after {
+    content: '';
+    height: 1px;
+    width: 60px;
+    background: linear-gradient(90deg, transparent, var(--emerald));
+    opacity: 0.4;
+}
+
+.section-title::after {
+    background: linear-gradient(90deg, var(--emerald), transparent);
+}
+
+.section-divider {
+    position: relative;
+    width: 100%;
+    overflow: hidden;
+    line-height: 0;
+    will-change: transform;
+    opacity: 0.35;
+}
+
+.section-divider svg {
+    display: block;
+    width: 110%;
+    height: 120px;
+    margin-left: -5%;
+}
+
+.section-divider svg + svg {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 110%;
+    height: 100%;
+    margin-left: -5%;
+    opacity: 0.35;
+}
+
+@media (min-width: 768px) {
+    .section-divider svg { height: 160px; }
+}
+
+@media (min-width: 1200px) {
+    .section-divider svg { height: 200px; }
+}
+
+.parallax-slow {
+    will-change: transform;
+    transition: transform 0.1s ease-out;
+}
+
+.parallax-medium {
+    will-change: transform;
+    transition: transform 0.15s ease-out;
+}
+
+.reveal {
+    opacity: 0;
+    transform: translateY(40px);
+    transition: opacity 0.7s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+                transform 0.7s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+.reveal.revealed {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.reveal-left {
+    opacity: 0;
+    transform: translateX(-40px);
+    transition: opacity 0.7s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+                transform 0.7s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+.reveal-left.revealed {
+    opacity: 1;
+    transform: translateX(0);
+}
+
+.reveal-right {
+    opacity: 0;
+    transform: translateX(40px);
+    transition: opacity 0.7s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+                transform 0.7s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+.reveal-right.revealed {
+    opacity: 1;
+    transform: translateX(0);
+}
+
+.glass {
+    background: var(--glass-bg);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--glass-border);
+    border-radius: 16px;
+}
+
+.btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 32px;
+    background: linear-gradient(135deg, var(--emerald), var(--forest-light));
+    color: var(--forest-floor);
+    font-family: 'Sora', sans-serif;
+    font-weight: 600;
+    font-size: 0.95rem;
+    text-decoration: none;
+    border-radius: 100px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    box-shadow: 0 4px 20px rgba(var(--emerald-rgb), 0.25);
+}
+
+.btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 30px rgba(var(--emerald-rgb), 0.35);
+}
+
+.btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 24px;
+    background: transparent;
+    color: var(--emerald);
+    font-family: 'Sora', sans-serif;
+    font-weight: 600;
+    font-size: 0.9rem;
+    text-decoration: none;
+    border-radius: 100px;
+    border: 1.5px solid var(--emerald);
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+.btn-ghost:hover {
+    background: var(--emerald);
+    color: var(--forest-floor);
+    box-shadow: 0 0 20px var(--emerald-glow);
+}
+
+header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    z-index: 1000;
+    padding: 16px 0;
+    transition: background 0.4s, backdrop-filter 0.4s, border-color 0.4s;
+    background: transparent;
+    border-bottom: 1px solid transparent;
+}
+
+header.scrolled {
+    background: rgba(4, 20, 13, 0.85);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-bottom-color: var(--glass-border);
+}
+
+header .container {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.logo {
+    font-family: 'Sora', sans-serif;
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    text-decoration: none;
+    letter-spacing: -0.03em;
+}
+
+.logo span {
+    color: var(--emerald);
+}
+
+.logo-mark {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    background: var(--emerald);
+    border-radius: 50%;
+    margin-right: 8px;
+    box-shadow: 0 0 10px var(--emerald-glow);
+    vertical-align: middle;
+    animation: pulse-dot 2s ease-in-out infinite;
+}
+
+@keyframes pulse-dot {
+    0%, 100% { box-shadow: 0 0 6px var(--emerald-glow); }
+    50% { box-shadow: 0 0 16px var(--emerald-soft); }
+}
+
+.nav-links {
+    display: flex;
+    align-items: center;
+    list-style: none;
+    gap: 32px;
+}
+
+.nav-links a {
+    color: var(--text-soft);
+    text-decoration: none;
+    font-size: 0.9rem;
+    font-weight: 500;
+    transition: color 0.3s;
+    position: relative;
+}
+
+.nav-links a::after {
+    content: '';
+    position: absolute;
+    bottom: -4px;
+    left: 0;
+    width: 0;
+    height: 1.5px;
+    background: var(--emerald);
+    transition: width 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+.nav-links a:hover {
+    color: var(--emerald);
+}
+
+.nav-links a:hover::after {
+    width: 100%;
+}
+
+.theme-toggle {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    color: var(--text-soft);
+    padding: 7px 18px;
+    border-radius: 100px;
+    cursor: pointer;
+    font-family: 'Sora', sans-serif;
+    font-size: 0.8rem;
+    backdrop-filter: blur(8px);
+    transition: all 0.3s;
+}
+
+.theme-toggle:hover {
+    border-color: var(--emerald);
+    box-shadow: 0 0 14px var(--emerald-glow);
+    color: var(--emerald);
+}
+
+/* ── Hero ── */
+.hero {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(180deg, rgba(var(--emerald-rgb),0.06) 0%, transparent 100%);
+    padding: 120px 0 80px;
+}
+
+.hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at 50% 40%, var(--forest-canopy) 0%, transparent 60%);
+    opacity: 0.5;
+}
+
+.floating-shapes {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.floating-shapes .shape {
+    position: absolute;
+    border-radius: 50%;
+    background: var(--emerald);
+    opacity: 0.04;
+}
+
+.floating-shapes .shape-1 {
+    width: 400px;
+    height: 400px;
+    top: -100px;
+    left: -80px;
+    animation: float-shape 25s ease-in-out infinite;
+}
+
+.floating-shapes .shape-2 {
+    width: 250px;
+    height: 250px;
+    bottom: -50px;
+    right: -50px;
+    animation: float-shape 20s ease-in-out infinite reverse;
+}
+
+.floating-shapes .shape-3 {
+    width: 180px;
+    height: 180px;
+    top: 45%;
+    left: 55%;
+    animation: float-shape 22s ease-in-out infinite 2s;
+}
+
+.floating-shapes .shape-4 {
+    width: 120px;
+    height: 120px;
+    top: 20%;
+    right: 15%;
+    animation: float-shape 18s ease-in-out infinite 4s;
+    opacity: 0.03;
+}
+
+@keyframes float-shape {
+    0%, 100% { transform: translate(0, 0) scale(1); }
+    25% { transform: translate(40px, -30px) scale(1.08); }
+    50% { transform: translate(-20px, 20px) scale(0.95); }
+    75% { transform: translate(30px, 30px) scale(1.05); }
+}
+
+.hero-content {
+    position: relative;
+    z-index: 2;
+    max-width: 800px;
+}
+
+.hero-badge {
+    display: inline-block;
+    padding: 6px 18px;
+    background: var(--card-bg-soft);
+    border: 1px solid var(--glass-border);
+    border-radius: 100px;
+    font-size: 0.8rem;
+    color: var(--emerald);
+    margin-bottom: 24px;
+    backdrop-filter: blur(8px);
+    font-family: 'Sora', sans-serif;
+    font-weight: 500;
+}
+
+.hero h1 {
+    font-size: clamp(2.6rem, 6vw, 4.2rem);
+    margin-bottom: 20px;
+    background: linear-gradient(135deg, var(--text-primary) 0%, var(--emerald) 50%, var(--text-primary) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    line-height: 1.15;
+}
+
+.hero p {
+    font-size: 1.2rem;
+    color: var(--text-soft);
+    max-width: 600px;
+    margin: 0 auto 36px;
+    line-height: 1.8;
+}
+
+.hero-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.hero-content .hero-badge,
+.hero-content h1,
+.hero-content p,
+.hero-content .hero-actions {
+    opacity: 0;
+}
+
+.hero-content.animate .hero-badge {
+    animation: land-badge 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) 0.15s both;
+}
+
+.hero-content.animate h1 {
+    background-size: 200% auto;
+    animation: land-up 0.7s cubic-bezier(0.22, 0.61, 0.36, 1) 0.35s both,
+               land-shimmer 4s ease-in-out 0.35s infinite;
+}
+
+.hero-content.animate p {
+    animation: land-up 0.7s cubic-bezier(0.22, 0.61, 0.36, 1) 0.55s both;
+}
+
+.hero-content.animate .hero-actions {
+    animation: land-up 0.65s cubic-bezier(0.22, 0.61, 0.36, 1) 0.75s both;
+}
+
+.hero::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    background: radial-gradient(ellipse at 50% 0%, rgba(var(--emerald-rgb), 0.08), transparent 55%);
+    opacity: 0;
+    transform-origin: top center;
+    animation: land-glow-in 1.8s ease 0.1s both;
+}
+
+.scroll-indicator {
+    position: absolute;
+    bottom: 40px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    color: var(--emerald);
+    font-size: 0.78rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    opacity: 0;
+    text-shadow: 0 0 12px var(--emerald-glow);
+    animation: bob-down 2s ease-in-out 1.5s infinite, land-fade 0.8s ease 1.5s both;
+}
+
+@keyframes land-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.scroll-indicator .line {
+    width: 1.5px;
+    height: 44px;
+    background: linear-gradient(to bottom, var(--emerald), transparent);
+    box-shadow: 0 0 8px var(--emerald-glow);
+}
+
+@keyframes bob-down {
+    0%, 100% { transform: translateX(-50%) translateY(0); }
+    50% { transform: translateX(-50%) translateY(8px); }
+}
+
+/* ── Landing Animations ── */
+@keyframes land-badge {
+    0% { opacity: 0; transform: scale(0.75) translateY(12px); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes land-up {
+    0% { opacity: 0; transform: translateY(40px); }
+    100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes land-shimmer {
+    0%, 100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+}
+
+@keyframes land-glow-in {
+    0% { opacity: 0; transform: scaleY(0.2); }
+    40% { opacity: 1; }
+    100% { opacity: 0.6; transform: scaleY(1); }
+}
+
+/* ── Version Timeline ── */
+.version-timeline {
+    padding: 100px 0;
+    position: relative;
+}
+
+.timeline {
+    position: relative;
+    max-width: 900px;
+    margin: 0 auto;
+}
+
+.timeline::before {
+    content: '';
+    position: absolute;
+    left: 32px;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: linear-gradient(to bottom, var(--emerald), var(--forest-light), transparent);
+    opacity: 0.3;
+}
+
+.timeline-item {
+    position: relative;
+    padding-left: 80px;
+    margin-bottom: 40px;
+}
+
+.timeline-item:last-child {
+    margin-bottom: 0;
+}
+
+.timeline-dot {
+    position: absolute;
+    left: 24px;
+    top: 8px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--emerald);
+    border: 3px solid var(--forest-floor);
+    box-shadow: 0 0 12px var(--emerald-glow);
+    z-index: 2;
+}
+
+.timeline-dot.latest {
+    width: 24px;
+    height: 24px;
+    left: 21px;
+    top: 6px;
+    animation: pulse-dot 2s ease-in-out infinite;
+}
+
+.timeline-card {
+    background: var(--card-bg);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--glass-border);
+    border-radius: 16px;
+    padding: 24px 28px;
+    transition: all 0.3s;
+}
+
+.timeline-card:hover {
+    border-color: var(--glass-border-hover);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    transform: translateX(4px);
+}
+
+.timeline-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.timeline-header h3 {
+    font-size: 1.3rem;
+    color: var(--text-primary);
+}
+
+.timeline-version {
+    display: inline-block;
+    padding: 3px 12px;
+    background: var(--emerald);
+    color: var(--forest-floor);
+    font-family: 'Sora', sans-serif;
+    font-weight: 600;
+    font-size: 0.75rem;
+    border-radius: 100px;
+    letter-spacing: 0.02em;
+}
+
+.timeline-commit {
+    font-family: monospace;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    background: rgba(var(--emerald-rgb), 0.06);
+    padding: 2px 8px;
+    border-radius: 4px;
+}
+
+.timeline-description {
+    color: var(--text-soft);
+    font-size: 0.9rem;
+    margin-bottom: 12px;
+    line-height: 1.7;
+}
+
+.timeline-features {
+    list-style: none;
+    margin-bottom: 16px;
+}
+
+.timeline-features li {
+    position: relative;
+    padding-left: 18px;
+    margin-bottom: 4px;
+    color: var(--text-soft);
+    font-size: 0.85rem;
+    line-height: 1.6;
+}
+
+.timeline-features li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 9px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--emerald);
+    opacity: 0.5;
+}
+
+.timeline-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.timeline-actions .btn-ghost {
+    font-size: 0.8rem;
+    padding: 6px 16px;
+}
+
+.stats-section {
+    padding: 100px 0;
+    position: relative;
+}
+
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 20px;
+}
+
+.stat-card {
+    text-align: center;
+    padding: 32px 20px;
+    background: var(--card-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: 16px;
+    transition: border-color 0.3s;
+}
+
+.stat-card:hover {
+    border-color: var(--glass-border-hover);
+}
+
+.stat-number {
+    font-size: 2.4rem;
+    font-weight: 700;
+    color: var(--emerald);
+    margin-bottom: 4px;
+}
+
+.stat-label {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+}
+
+/* ── Footer ── */
+footer {
+    padding: 60px 0 32px;
+    border-top: 1px solid var(--line-subtle);
+    text-align: center;
+}
+
+.footer-content {
+    max-width: 500px;
+    margin: 0 auto;
+}
+
+.copyright {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+}
+
+.breadcrumb {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+    margin-bottom: 16px;
+}
+
+.breadcrumb a {
+    color: var(--emerald);
+    text-decoration: none;
+}
+
+.breadcrumb a:hover {
+    text-decoration: underline;
+}
+
+@media (max-width: 768px) {
+    .timeline::before {
+        left: 20px;
+    }
+    .timeline-item {
+        padding-left: 56px;
+    }
+    .timeline-dot {
+        left: 12px;
+    }
+    .timeline-dot.latest {
+        left: 9px;
+    }
+    .nav-links {
+        display: none;
+    }
+    .section-title {
+        font-size: 2rem;
+    }
+    .stats-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+/* ── NeuroNet additions ── */
+.timeline-date {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.timeline-latest {
+    display: inline-block;
+    padding: 3px 10px;
+    border: 1px solid var(--glass-border-hover);
+    border-radius: 100px;
+    color: var(--emerald);
+    font-family: 'Sora', sans-serif;
+    font-weight: 600;
+    font-size: 0.68rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.timeline-commit {
+    text-decoration: none;
+    transition: color 0.3s, background 0.3s;
+}
+
+.timeline-commit:hover {
+    color: var(--emerald);
+    background: rgba(var(--emerald-rgb), 0.1);
+}
+
+.empty-state {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 2rem;
+    border: 1px dashed var(--glass-border);
+    border-radius: 16px;
+    color: var(--text-muted);
+    text-align: center;
+}
+
+.empty-state h2 {
+    margin-bottom: 0.5rem;
+    color: var(--text-primary);
+}
+
+</style>
+</head>
+<body>
+
+<div id="scrollProgress"></div>
+<canvas id="neuralCanvas"></canvas>
+
+<!-- Header -->
+<header id="header">
+    <div class="container">
+        <a href="./" class="logo">
+            <span class="logo-mark"></span>
+            Neuro<span>Net</span>
+        </a>
+        <ul class="nav-links">
+            <li><a href="#versions">Versions</a></li>
+            <li><a href="#stats">Stats</a></li>
+            <li><a href="https://aigsniperyt.github.io/">Portfolio</a></li>
+            <li><button id="themeToggle" class="theme-toggle">Switch Theme</button></li>
+        </ul>
+    </div>
+</header>
+
+<!-- Hero -->
+<section class="hero" id="hero">
+    <div class="floating-shapes">
+        <div class="shape shape-1"></div>
+        <div class="shape shape-2"></div>
+        <div class="shape shape-3"></div>
+        <div class="shape shape-4"></div>
+    </div>
+    <div class="hero-content">
+        <div class="hero-badge"><i class="fa-solid fa-brain" style="margin-right:6px"></i> Browser-based study app</div>
+        <h1>NeuroNet — Version History</h1>
+        <p>Every iteration of NeuroNet, from the first version to the latest build. Browse, compare, and launch any version.</p>
+        <div class="hero-actions">
+            <a href="#versions" class="btn-primary">
+                <i class="fa-solid fa-timeline" style="font-size:0.85rem"></i>
+                View Timeline
+            </a>
+            <a href="../" class="btn-ghost">
+                Launch Latest
+                <i class="fa-solid fa-arrow-right" style="font-size:0.75rem"></i>
+            </a>
+        </div>
+    </div>
+    <div class="scroll-indicator">
+        <span>Scroll</span>
+        <div class="line"></div>
+    </div>
+</section>
+
+<!-- Section Divider -->
+<div class="section-divider parallax-medium" data-speed="-0.08">
+    <svg viewBox="0 0 1440 200" preserveAspectRatio="none">
+        <path d="M0,40 C240,160 480,0 720,120 C960,240 1200,20 1440,80 L1440,200 L0,200 Z" fill="var(--forest-canopy)" opacity="0.3"/>
+        <path d="M0,60 C320,180 640,40 960,140 C1280,240 1360,60 1440,100 L1440,200 L0,200 Z" fill="var(--forest-understory)"/>
+    </svg>
+</div>
+
+<!-- Version Timeline -->
+<section class="version-timeline" id="versions">
+    <div class="container">
+        <h2 class="section-title reveal">Version Timeline</h2>
+        <div class="timeline" id="timeline">
+        <div class="timeline-item reveal" style="transition-delay:0.000s">
+            <div class="timeline-dot"></div>
+            <div class="timeline-card">
+                <div class="timeline-header">
+                    <h3>Initial split</h3>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                        <span class="timeline-date">13 Apr 2026</span>
+                        <span class="timeline-version">v0</span>
+                        
+                        <a href="https://github.com/AIGsniperYt/neuronet/commit/5946acd0cbf30ba3bd7d141042bac90eda66e6a6" target="_blank" rel="noopener" class="timeline-commit">5946acd</a>
+                    </div>
+                </div>
+                <p class="timeline-description">Analysis, Memory, Mindmap and Tracker split into separate tools. Sources and quotes already live in IndexedDB.</p>
+                <ul class="timeline-features"><li>Analysis, Memory, Mindmap and Tracker as separate tools</li><li>Sources and quotes stored in IndexedDB</li><li>Source-linked analysis workflow</li></ul>
+                <div class="timeline-actions">
+                    <a href="./v0/" class="btn-ghost">
+                        <i class="fa-solid fa-play" style="font-size:0.7rem"></i>
+                        Launch
+                    </a>
+                    <a href="https://github.com/AIGsniperYt/neuronet/commit/5946acd0cbf30ba3bd7d141042bac90eda66e6a6" target="_blank" rel="noopener" class="btn-ghost">
+                        <i class="fa-brands fa-github" style="font-size:0.75rem"></i>
+                        Commit
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="timeline-item reveal" style="transition-delay:0.035s">
+            <div class="timeline-dot"></div>
+            <div class="timeline-card">
+                <div class="timeline-header">
+                    <h3>Quote-first analysis</h3>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                        <span class="timeline-date">19 Apr 2026</span>
+                        <span class="timeline-version">v1</span>
+                        
+                        <a href="https://github.com/AIGsniperYt/neuronet/commit/ba81e3b287abfe477f5b125f9122afde9a818e4d" target="_blank" rel="noopener" class="timeline-commit">ba81e3b</a>
+                    </div>
+                </div>
+                <p class="timeline-description">The analysis tool and database cleanup pass, with quote priority and a cleaner source/quote split.</p>
+                <ul class="timeline-features"><li>Quote priority and cleaner source/quote separation</li><li>Analysis tool and database cleanup</li><li>JSON import/export controls</li></ul>
+                <div class="timeline-actions">
+                    <a href="./v1/" class="btn-ghost">
+                        <i class="fa-solid fa-play" style="font-size:0.7rem"></i>
+                        Launch
+                    </a>
+                    <a href="https://github.com/AIGsniperYt/neuronet/commit/ba81e3b287abfe477f5b125f9122afde9a818e4d" target="_blank" rel="noopener" class="btn-ghost">
+                        <i class="fa-brands fa-github" style="font-size:0.75rem"></i>
+                        Commit
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="timeline-item reveal" style="transition-delay:0.070s">
+            <div class="timeline-dot"></div>
+            <div class="timeline-card">
+                <div class="timeline-header">
+                    <h3>The styling pass</h3>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                        <span class="timeline-date">21 Apr 2026</span>
+                        <span class="timeline-version">v6</span>
+                        
+                        <a href="https://github.com/AIGsniperYt/neuronet/commit/0220f677e3cdb0d8585dab70a43692416d14c760" target="_blank" rel="noopener" class="timeline-commit">0220f67</a>
+                    </div>
+                </div>
+                <p class="timeline-description">Loading screen, offline mode, animations, and a big readability and accessibility pass.</p>
+                <ul class="timeline-features"><li>Loading screen and offline mode</li><li>Styling, animation and accessibility pass</li><li>Pinned tools and launchpad</li><li>Better error handling and feedback</li></ul>
+                <div class="timeline-actions">
+                    <a href="./v6/" class="btn-ghost">
+                        <i class="fa-solid fa-play" style="font-size:0.7rem"></i>
+                        Launch
+                    </a>
+                    <a href="https://github.com/AIGsniperYt/neuronet/commit/0220f677e3cdb0d8585dab70a43692416d14c760" target="_blank" rel="noopener" class="btn-ghost">
+                        <i class="fa-brands fa-github" style="font-size:0.75rem"></i>
+                        Commit
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="timeline-item reveal" style="transition-delay:0.105s">
+            <div class="timeline-dot"></div>
+            <div class="timeline-card">
+                <div class="timeline-header">
+                    <h3>Canvas split</h3>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                        <span class="timeline-date">23 Apr 2026</span>
+                        <span class="timeline-version">v7</span>
+                        
+                        <a href="https://github.com/AIGsniperYt/neuronet/commit/e244fbd94fb4f5f7dc747f58859d0b8c70a79136" target="_blank" rel="noopener" class="timeline-commit">e244fbd</a>
+                    </div>
+                </div>
+                <p class="timeline-description">The graph engine moved into canvas.js, with a reworked NeuroNet visual and more Memory tool work.</p>
+                <ul class="timeline-features"><li>Graph engine moved into canvas.js</li><li>Reworked NeuroNet visual</li><li>More Memory tool work</li><li>Canvas initialisation removed from the main script</li></ul>
+                <div class="timeline-actions">
+                    <a href="./v7/" class="btn-ghost">
+                        <i class="fa-solid fa-play" style="font-size:0.7rem"></i>
+                        Launch
+                    </a>
+                    <a href="https://github.com/AIGsniperYt/neuronet/commit/e244fbd94fb4f5f7dc747f58859d0b8c70a79136" target="_blank" rel="noopener" class="btn-ghost">
+                        <i class="fa-brands fa-github" style="font-size:0.75rem"></i>
+                        Commit
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="timeline-item reveal" style="transition-delay:0.140s">
+            <div class="timeline-dot"></div>
+            <div class="timeline-card">
+                <div class="timeline-header">
+                    <h3>Mindmap layers + physics</h3>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                        <span class="timeline-date">24 Apr 2026</span>
+                        <span class="timeline-version">v2</span>
+                        
+                        <a href="https://github.com/AIGsniperYt/neuronet/commit/8a8b808089ff86be8aba9a8477701fe6bd6183ac" target="_blank" rel="noopener" class="timeline-commit">8a8b808</a>
+                    </div>
+                </div>
+                <p class="timeline-description">Layered mindmap nodes, better physics, and node flagging came back.</p>
+                <ul class="timeline-features"><li>Layered mindmap nodes</li><li>Improved physics</li><li>Node flagging returns</li><li>Cue node groundwork</li></ul>
+                <div class="timeline-actions">
+                    <a href="./v2/" class="btn-ghost">
+                        <i class="fa-solid fa-play" style="font-size:0.7rem"></i>
+                        Launch
+                    </a>
+                    <a href="https://github.com/AIGsniperYt/neuronet/commit/8a8b808089ff86be8aba9a8477701fe6bd6183ac" target="_blank" rel="noopener" class="btn-ghost">
+                        <i class="fa-brands fa-github" style="font-size:0.75rem"></i>
+                        Commit
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="timeline-item reveal" style="transition-delay:0.175s">
+            <div class="timeline-dot"></div>
+            <div class="timeline-card">
+                <div class="timeline-header">
+                    <h3>Memory graph overhaul</h3>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                        <span class="timeline-date">24 Apr 2026</span>
+                        <span class="timeline-version">v3</span>
+                        
+                        <a href="https://github.com/AIGsniperYt/neuronet/commit/7f9d96369e5f621d07f7cb614976a328a7d5154f" target="_blank" rel="noopener" class="timeline-commit">7f9d963</a>
+                    </div>
+                </div>
+                <p class="timeline-description">A significant Memory tool update: new graph engine behaviour and a reworked interface.</p>
+                <ul class="timeline-features"><li>Significant Memory graph engine update</li><li>Reworked Memory interface</li><li>Flashcard scheduling experiment</li><li>View metadata from the mindmap</li></ul>
+                <div class="timeline-actions">
+                    <a href="./v3/" class="btn-ghost">
+                        <i class="fa-solid fa-play" style="font-size:0.7rem"></i>
+                        Launch
+                    </a>
+                    <a href="https://github.com/AIGsniperYt/neuronet/commit/7f9d96369e5f621d07f7cb614976a328a7d5154f" target="_blank" rel="noopener" class="btn-ghost">
+                        <i class="fa-brands fa-github" style="font-size:0.75rem"></i>
+                        Commit
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="timeline-item reveal" style="transition-delay:0.210s">
+            <div class="timeline-dot"></div>
+            <div class="timeline-card">
+                <div class="timeline-header">
+                    <h3>Card grading + stats</h3>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                        <span class="timeline-date">25 Apr 2026</span>
+                        <span class="timeline-version">v4</span>
+                        
+                        <a href="https://github.com/AIGsniperYt/neuronet/commit/2ffc5eff36eeed195b2644aaf5e1e79be7ca403f" target="_blank" rel="noopener" class="timeline-commit">2ffc5ef</a>
+                    </div>
+                </div>
+                <p class="timeline-description">Card grading, a stats menu with system reasoning, live stats, and a heap viewer debugger.</p>
+                <ul class="timeline-features"><li>Card grading</li><li>Stats menu with system reasoning</li><li>Live stats and heap viewer debugger</li><li>Much bigger Memory tool</li></ul>
+                <div class="timeline-actions">
+                    <a href="./v4/" class="btn-ghost">
+                        <i class="fa-solid fa-play" style="font-size:0.7rem"></i>
+                        Launch
+                    </a>
+                    <a href="https://github.com/AIGsniperYt/neuronet/commit/2ffc5eff36eeed195b2644aaf5e1e79be7ca403f" target="_blank" rel="noopener" class="btn-ghost">
+                        <i class="fa-brands fa-github" style="font-size:0.75rem"></i>
+                        Commit
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="timeline-item reveal" style="transition-delay:0.245s">
+            <div class="timeline-dot"></div>
+            <div class="timeline-card">
+                <div class="timeline-header">
+                    <h3>Cue nodes + semantic tags</h3>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                        <span class="timeline-date">25 Apr 2026</span>
+                        <span class="timeline-version">v5</span>
+                        
+                        <a href="https://github.com/AIGsniperYt/neuronet/commit/efb5da72e6d3a65b168210a6ee4f2faf41486488" target="_blank" rel="noopener" class="timeline-commit">efb5da7</a>
+                    </div>
+                </div>
+                <p class="timeline-description">Cue nodes, tag-driven semantic theming, and the Memory tool era.</p>
+                <ul class="timeline-features"><li>Cue nodes</li><li>Tag-driven semantic theming</li><li>Cues rendered in the graph</li><li>Database v8</li></ul>
+                <div class="timeline-actions">
+                    <a href="./v5/" class="btn-ghost">
+                        <i class="fa-solid fa-play" style="font-size:0.7rem"></i>
+                        Launch
+                    </a>
+                    <a href="https://github.com/AIGsniperYt/neuronet/commit/efb5da72e6d3a65b168210a6ee4f2faf41486488" target="_blank" rel="noopener" class="btn-ghost">
+                        <i class="fa-brands fa-github" style="font-size:0.75rem"></i>
+                        Commit
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="timeline-item reveal" style="transition-delay:0.280s">
+            <div class="timeline-dot"></div>
+            <div class="timeline-card">
+                <div class="timeline-header">
+                    <h3>Pre-card-first UI</h3>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                        <span class="timeline-date">27 Apr 2026</span>
+                        <span class="timeline-version">v8</span>
+                        
+                        <a href="https://github.com/AIGsniperYt/neuronet/commit/8ee177d040faa45fd554be99ad7451a6e2becd89" target="_blank" rel="noopener" class="timeline-commit">8ee177d</a>
+                    </div>
+                </div>
+                <p class="timeline-description">The last build before cards became the study unit.</p>
+                <ul class="timeline-features"><li>Formatting and editor fixes</li><li>Google Docs copy/paste toolbar</li><li>Flipping freeze bug fixed</li><li>Last build before the card-first rebuild</li></ul>
+                <div class="timeline-actions">
+                    <a href="./v8/" class="btn-ghost">
+                        <i class="fa-solid fa-play" style="font-size:0.7rem"></i>
+                        Launch
+                    </a>
+                    <a href="https://github.com/AIGsniperYt/neuronet/commit/8ee177d040faa45fd554be99ad7451a6e2becd89" target="_blank" rel="noopener" class="btn-ghost">
+                        <i class="fa-brands fa-github" style="font-size:0.75rem"></i>
+                        Commit
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="timeline-item reveal" style="transition-delay:0.315s">
+            <div class="timeline-dot"></div>
+            <div class="timeline-card">
+                <div class="timeline-header">
+                    <h3>Card-first + Heaps</h3>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                        <span class="timeline-date">28 Oct 2026</span>
+                        <span class="timeline-version">v9</span>
+                        
+                        <a href="https://github.com/AIGsniperYt/neuronet/commit/9eb05f6ff83c2ff3f01a8be654a85eeb3f804594" target="_blank" rel="noopener" class="timeline-commit">9eb05f6</a>
+                    </div>
+                </div>
+                <p class="timeline-description">Cards became the study unit, with heaps for manual study and a unified graph.</p>
+                <ul class="timeline-features"><li>Cards became the study unit</li><li>Heaps for manual study</li><li>Unified graph view</li><li>Grades still feed SRS scheduling</li></ul>
+                <div class="timeline-actions">
+                    <a href="./v9/" class="btn-ghost">
+                        <i class="fa-solid fa-play" style="font-size:0.7rem"></i>
+                        Launch
+                    </a>
+                    <a href="https://github.com/AIGsniperYt/neuronet/commit/9eb05f6ff83c2ff3f01a8be654a85eeb3f804594" target="_blank" rel="noopener" class="btn-ghost">
+                        <i class="fa-brands fa-github" style="font-size:0.75rem"></i>
+                        Commit
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="timeline-item reveal" style="transition-delay:0.350s">
+            <div class="timeline-dot"></div>
+            <div class="timeline-card">
+                <div class="timeline-header">
+                    <h3>Connected learning workspace</h3>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                        <span class="timeline-date">13 Dec 2026</span>
+                        <span class="timeline-version">v10</span>
+                        
+                        <a href="https://github.com/AIGsniperYt/neuronet/commit/d53114ac9d5b0b289e04b809e06af6de5f1fc3eb" target="_blank" rel="noopener" class="timeline-commit">d53114a</a>
+                    </div>
+                </div>
+                <p class="timeline-description">NeuroNet grows from a card-first study app into a connected, account-aware learning workspace with recoverable cloud sync and a richer daily study workflow.</p>
+                <ul class="timeline-features"><li>Google sign-in and account-separated local workspaces</li><li>Versioned cloud sync, durable outbox and conflict recovery</li><li>Transparent Cloud Sync diagnostics and activity insights</li><li>Journal, Tasks, Timer and session handover</li></ul>
+                <div class="timeline-actions">
+                    <a href="./v10/" class="btn-ghost">
+                        <i class="fa-solid fa-play" style="font-size:0.7rem"></i>
+                        Launch
+                    </a>
+                    <a href="https://github.com/AIGsniperYt/neuronet/commit/d53114ac9d5b0b289e04b809e06af6de5f1fc3eb" target="_blank" rel="noopener" class="btn-ghost">
+                        <i class="fa-brands fa-github" style="font-size:0.75rem"></i>
+                        Commit
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="timeline-item reveal latest" style="transition-delay:0.385s">
+            <div class="timeline-dot latest"></div>
+            <div class="timeline-card">
+                <div class="timeline-header">
+                    <h3>Topics, assessments &amp; desktop release</h3>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                        <span class="timeline-date">28 Dec 2026</span>
+                        <span class="timeline-version">v11</span>
+                        <span class="timeline-latest">Latest</span>
+                        <a href="https://github.com/AIGsniperYt/neuronet/commit/2a9157f6fc38520156ed6692b2b7576efd753453" target="_blank" rel="noopener" class="timeline-commit">2a9157f</a>
+                    </div>
+                </div>
+                <p class="timeline-description">NeuroNet&#39;s connected learning workspace now includes canonical Topics, linked revision history, Tasks, custom assessments, an Error Log and connected progress tracking, alongside the packaged Qt desktop app and signed APT updates. The adaptive daily scheduler remains in development.</p>
+                <ul class="timeline-features"><li>Canonical Topics with manual revision history and maintenance evidence from study, tasks and assessments</li><li>Tasks with priority, effort, duration estimates, fixed slots and recurring work</li><li>Question bank and custom tests, with per-question attempts and topic-level performance</li><li>Error Log for mistakes captured from assessments and reviews</li><li>Tracker progress connected to assessment attempts and logged errors</li><li>Native Qt desktop application packaged for Ubuntu/Kubuntu 24.04 and 26.04</li><li>Signed APT repository with terminal installation and normal package updates</li><li>Account-aware workspaces, recoverable cloud sync, Journal and Timer</li></ul>
+                <div class="timeline-actions">
+                    <a href="./v11/" class="btn-ghost">
+                        <i class="fa-solid fa-play" style="font-size:0.7rem"></i>
+                        Launch
+                    </a>
+                    <a href="https://github.com/AIGsniperYt/neuronet/commit/2a9157f6fc38520156ed6692b2b7576efd753453" target="_blank" rel="noopener" class="btn-ghost">
+                        <i class="fa-brands fa-github" style="font-size:0.75rem"></i>
+                        Commit
+                    </a>
+                </div>
+            </div>
+        </div></div>
+        
+    </div>
+</section>
+
+<!-- Section Divider -->
+<div class="section-divider parallax-slow" data-speed="-0.05">
+    <svg viewBox="0 0 1440 200" preserveAspectRatio="none">
+        <path d="M0,20 C360,120 720,0 1080,80 C1260,120 1350,40 1440,60 L1440,200 L0,200 Z" fill="rgba(11,46,31,0.2)"/>
+        <path d="M0,40 C400,160 800,20 1200,100 C1320,140 1380,60 1440,80 L1440,200 L0,200 Z" fill="var(--forest-floor)"/>
+    </svg>
+</div>
+
+<!-- Stats -->
+<section class="stats-section" id="stats">
+    <div class="container">
+        <h2 class="section-title reveal">By the Numbers</h2>
+        <div class="stats-grid" id="statsGrid">
+        <div class="stat-card reveal">
+            <div class="stat-number">12</div>
+            <div class="stat-label">Snapshots</div>
+        </div>
+        <div class="stat-card reveal">
+            <div class="stat-number">259</div>
+            <div class="stat-label">Days of History</div>
+        </div>
+        <div class="stat-card reveal">
+            <div class="stat-number">v11</div>
+            <div class="stat-label">Latest Build</div>
+        </div>
+        <div class="stat-card reveal">
+            <div class="stat-number">Local</div>
+            <div class="stat-label">Storage</div>
+        </div></div>
+    </div>
+</section>
+
+<!-- Section Divider -->
+<div class="section-divider parallax-medium" data-speed="-0.07">
+    <svg viewBox="0 0 1440 200" preserveAspectRatio="none">
+        <path d="M0,140 C240,60 480,180 720,100 C960,20 1200,160 1440,80 L1440,200 L0,200 Z" fill="rgba(11,46,31,0.25)"/>
+        <path d="M0,160 C320,80 640,200 960,120 C1200,40 1320,160 1440,100 L1440,200 L0,200 Z" fill="var(--forest-floor)"/>
+    </svg>
+</div>
+
+<!-- Footer -->
+<footer>
+    <div class="container">
+        <div class="footer-content">
+            <div class="breadcrumb">
+                <a href="https://aigsniperyt.github.io/">Portfolio</a>
+                <span>/</span>
+                <span>Version History</span>
+            </div>
+            <p class="copyright">&copy; 2026 AIGsniper. NeuroNet.</p>
+            <p class="copyright">Each snapshot keeps its own demo data in your browser.</p>
+        </div>
+    </div>
+</footer>
+
+<script src="gallery.js"></script>
+</body>
+</html>
