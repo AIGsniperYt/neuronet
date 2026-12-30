@@ -624,11 +624,11 @@ export async function initSchedulerTool(deps, context = {}) {
     if (btn === el.popoverAddAnother) {
       const found = findBlockById(id);
       if (!found) return;
+      const end = blockEndMinutes(found.block);
+      const suggestedStart = clampBlockStart(end, defaultBlockDurationForTask(found.task), SCHEDULER_SNAP_MINUTES);
       state.placementTaskId = found.task.id;
       state.selectedTaskId = found.task.id;
-      closeBlockPopover();
-      render();
-      setStatus("Placement mode: click a timeline slot to add another block for this task.");
+      void placeTaskAt(found.task.id, suggestedStart, { mode: "add-another" });
       return;
     }
     if (btn === el.popoverDone) { void toggleBlockDone(id); return; }
@@ -729,7 +729,7 @@ export async function initSchedulerTool(deps, context = {}) {
     renderTimeline();
     if (el.popoverDone) el.popoverDone.style.display = "";
     if (el.popoverCompleteTask) el.popoverCompleteTask.style.display = "";
-    if (el.popoverAddAnother) el.popoverAddAnother.style.display = "none"; // Slice 3
+    if (el.popoverAddAnother) el.popoverAddAnother.style.display = "";
     syncPopoverIfOpen();
   }
 
