@@ -268,3 +268,84 @@ test("task progress field round-trips through add/get/spread/edit and sync outbo
 
   await deleteDb(name);
 });
+
+test("task scheduler fields and scheduler time entries round-trip through storage/sync and versions unchanged", async () => {
+  const name = "neuronet-task-scheduler-roundtrip";
+  await freshDb(name);
+
+  assert.equal(db.DB_VERSION, 28);
+
+  const created = await db.addTask({
+    title: "Read chapter",
+    subject: "Biology",
+    subjectId: "sub-bio",
+    plannedDate: "2026-12-30",
+    schedulerBlocks: [
+      {
+        id: "blk-1",
+        dateKey: "2026-12-30",
+        startTime: "09:00",
+        durationMinutes: 30,
+        done: false,
+        completedAt: null
+      }
+    ],
+    timeEntries: [
+      {
+        id: "timer-1",
+        minutes: 25,
+        startedAt: 1000,
+        endedAt: 1501000,
+        dateKey: "2026-12-30",
+        source: "timer"
+      },
+      {
+        id: "scheduler-blk-1",
+        minutes: 30,
+        startedAt: 2000,
+        endedAt: 3800000,
+        dateKey: "2026-12-30",
+        source: "scheduler",
+        schedulerBlockId: "blk-1"
+      }
+    ]
+  });
+
+  assert.equal(created.plannedDate, "2026-12-30");
+  assert.deepEqual(created.schedulerBlocks, [
+    { id: "blk-1", dateKey: "2026-12-30", startTime: "09:00", durationMinutes: 30, done: false, completedAt: null }
+  ]);
+  assert.equal(created.timeEntries[1].source, "scheduler");
+  assert.equal(created.timeEntries[1].schedulerBlockId, "blk-1");
+
+  const loaded = (await db.getAllTasks()).find((task) => task.id === created.id);
+  assert.ok(loaded);
+  assert.equal(loaded.plannedDate, "2026-12-30");
+  assert.equal(loaded.schedulerBlocks[0].id, "blk-1");
+  assert.equal(loaded.timeEntries[0].source, "timer");
+  assert.equal(loaded.timeEntries[1].source, "scheduler");
+  assert.equal(loaded.timeEntries[1].schedulerBlockId, "blk-1");
+
+  // spread edit preserves scheduler fields
+  const edited = await db.addTask({
+    ...loaded,
+    title: "Read chapter (edited)",
+    schedulerBlocks: [
+      { ...loaded.schedulerBlocks[0], done: true, completedAt: 999 }
+    ]
+  });
+  assert.equal(edited.plannedDate, "2026-12-30");
+  assert.equal(edited.schedulerBlocks[0].done, true);
+  assert.equal(edited.schedulerBlocks[0].completedAt, 999);
+  assert.equal(edited.timeEntries[1].schedulerBlockId, "blk-1");
+
+  const outbox = await db.getSyncOutbox(200);
+  const taskOp = outbox.find((operation) => operation.collection === "tasks" && operation.recordId === created.id);
+  assert.ok(taskOp, "task upsert should be queued");
+  assert.equal(taskOp.payload.plannedDate, "2026-12-30");
+  assert.equal(taskOp.payload.schedulerBlocks[0].id, "blk-1");
+  assert.equal(taskOp.payload.timeEntries[1].source, "scheduler");
+  assert.equal(taskOp.payload.timeEntries[1].schedulerBlockId, "blk-1");
+
+  await deleteDb(name);
+});

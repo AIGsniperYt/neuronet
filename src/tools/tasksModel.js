@@ -490,9 +490,14 @@ export function normalizeTimeEntry(value, createId = () => "", fallbackDateKey =
   if (!dateKey && Number.isFinite(startedAt)) dateKey = toDateKey(startedAt);
   if (!dateKey && Number.isFinite(endedAt)) dateKey = toDateKey(endedAt);
   if (!dateKey) dateKey = normalizeLocalDateKey(fallbackDateKey) || toDateKey();
-  const source = "timer";
+  const sourceRaw = String(value.source || "").trim().toLowerCase();
+  const source = sourceRaw === "scheduler" ? "scheduler" : "timer";
   const id = String(value.id || "").trim() || String(createId() || "").trim();
   const entry = { id, minutes, startedAt, endedAt, dateKey, source };
+  if (source === "scheduler") {
+    const schedulerBlockId = String(value.schedulerBlockId || "").trim();
+    if (schedulerBlockId) entry.schedulerBlockId = schedulerBlockId;
+  }
   const subtaskId = String(value.subtaskId || "").trim();
   if (subtaskId) {
     entry.subtaskId = subtaskId;

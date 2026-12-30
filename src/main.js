@@ -11,6 +11,7 @@ import { initTrackerTool } from "./tools/trackerTool.js";
 import { install as installDiag } from "./tools/diag.js";
 import { initScraperTool } from "./tools/scraperTool.js";
 import { initTasksTool } from "./tools/tasksTool.js";
+import { initSchedulerTool } from "./tools/schedulerTool.js";
 import { initTimerTool } from "./tools/timerTool.js";
 import { initJournalTool } from "./tools/journalTool.js";
 import { initTopicsTool } from "./tools/topicsTool.js";
@@ -110,6 +111,7 @@ async function logTimerFocusToRecord(payload, attempt = 0) {
     return;
   }
   try { window.__neuronetTasksRefresh?.(); } catch {}
+  try { window.__neuronetSchedulerRefresh?.(); } catch {}
 }
 
 // A timer is device UI state, so it lives in localStorage rather than the DB.
@@ -323,6 +325,18 @@ const tools = {
       onTopicActivity: handleTopicMaintenanceEvent
     }, context)
   },
+  scheduler: {
+    name: "Scheduler",
+    file: "scheduler.html",
+    init: (context) => initSchedulerTool({
+      getAllTasks,
+      addTask,
+      getAllCommitments,
+      getAllTopics,
+      escapeHtml,
+      onTopicActivity: handleTopicMaintenanceEvent
+    }, context)
+  },
   topics: {
     name: "Topics",
     file: "topics.html",
@@ -415,6 +429,7 @@ const toolDefinitions = {
   tracker: { name: "Tracker", file: "tracker.html", icon: "fa-solid fa-chart-column", desc: "Track study progress with past paper data" },
   scraper: { name: "Scraper", file: "scraper.html", icon: "fa-solid fa-download", desc: "Fetch grade boundaries from exam board spreadsheets" },
   tasks: { name: "Tasks", file: "tasks.html", icon: "fa-solid fa-list-check", desc: "Track schoolwork, revision and assignments in one list" },
+  scheduler: { name: "Scheduler", file: "scheduler.html", icon: "fa-solid fa-calendar-day", desc: "Manually stage tasks and place focus blocks on today's timeline" },
   topics: { name: "Topics", file: "topics.html", icon: "fa-solid fa-layer-group", desc: "Broad areas by subject, with a calm record of when you revised them" },
   questions: { name: "Exam Questions", file: "questions.html", icon: "fa-solid fa-file-circle-question", desc: "Build a local question bank by paper and topic, with mark schemes and unseen/seen-before tracking" },
   errorLog: { name: "Error Log", file: "error-log.html", icon: "fa-solid fa-feather-pointed", desc: "Log mistakes by category so you can learn from them" },
@@ -822,7 +837,8 @@ async function loadTool(toolName, context = {}) {
     observatory: window.__neuronetObservatoryCleanup,
     questions: window.__neuronetQuestionsCleanup,
     errorLog: window.__neuronetErrorLogCleanup,
-    topics: window.__neuronetTopicsCleanup
+    topics: window.__neuronetTopicsCleanup,
+    scheduler: window.__neuronetSchedulerCleanup
   }[currentToolName];
   if (typeof previousCleanup === "function") {
     const cleanupResult = previousCleanup();

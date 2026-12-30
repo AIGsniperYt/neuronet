@@ -3,6 +3,7 @@ import { normalizeTopic, normalizeTopicIds, sortTopics } from "./tools/topicsMod
 import { normalizeExamQuestion, normalizeExamPaper, sortExamQuestions, sortExamPapers } from "./tools/questionsModel.js";
 import { normalizeExamAttempt, validateExamAttempt, sortExamAttempts } from "./tools/attemptsModel.js";
 import { normalizeErrorLogEntry, validateErrorLogEntry, sortErrorLogEntries } from "./tools/errorLogModel.js";
+import { normalizeTaskSchedulerFields } from "./tools/schedulerModel.js";
 
 let db;
 let activeDBName = null;
@@ -3123,7 +3124,13 @@ function normalizeDbTimeEntries(value) {
     if (!dateKey && Number.isFinite(endedAt)) dateKey = dbLocalDateKey(endedAt);
     if (!dateKey) dateKey = dbLocalDateKey(Date.now());
     const id = String(item.id || "").trim() || crypto.randomUUID();
-    const entry = { id, minutes, startedAt, endedAt, dateKey, source: "timer" };
+    const sourceRaw = String(item.source || "").trim().toLowerCase();
+    const source = sourceRaw === "scheduler" ? "scheduler" : "timer";
+    const entry = { id, minutes, startedAt, endedAt, dateKey, source };
+    if (source === "scheduler") {
+      const schedulerBlockId = String(item.schedulerBlockId || "").trim();
+      if (schedulerBlockId) entry.schedulerBlockId = schedulerBlockId;
+    }
     const subtaskId = String(item.subtaskId || "").trim();
     if (subtaskId) {
       entry.subtaskId = subtaskId;
@@ -3204,6 +3211,7 @@ function normalizeTaskRecord(task = {}) {
   }, []);
   const timeEntries = normalizeDbTimeEntries(task.timeEntries);
   const topicIds = normalizeTopicIds(task.topicIds);
+  const { plannedDate, schedulerBlocks } = normalizeTaskSchedulerFields(task, { createId: () => crypto.randomUUID() });
   return {
     ...task,
     id: task.id || crypto.randomUUID(),
@@ -3224,6 +3232,8 @@ function normalizeTaskRecord(task = {}) {
     fixedStartTime,
     fixedEndDate,
     fixedEndTime,
+    plannedDate,
+    schedulerBlocks,
     done,
     completedAt: done ? (Number(task.completedAt) || now) : null,
     source: task.source === "classroom" ? "classroom" : "local",

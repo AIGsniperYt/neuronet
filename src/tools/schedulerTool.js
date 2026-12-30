@@ -1,0 +1,736 @@
+import { dialog } from "./dialog.js";
+import { toDateKey, formatEstimateMinutes, normalizeTaskFixedSlot } from "./tasksModel.js";
+import { buildTaskMaintenanceEvent } from "./topicMaintenance.js";
+import {
+  SCHEDULER_DEFAULT_BLOCK_MINUTES,
+  SCHEDULER_MIN_BLOCK_MINUTES,
+  SCHEDULER_SNAP_MINUTES,
+  SCHEDULER_DAY_MINUTES,
+  buildSchedulerAnchors,
+  buildSchedulerRail,
+  clampBlockStart,
+  createSchedulerBlock,
+  defaultBlockDurationForTask,
+  layoutTimelineItems,
+  localDateTimeToMs,
+  markOverlaps,
+  minutesFromTime,
+  moveSchedulerBlock,
+  normalizeSchedulerBlock,
+  normalizeSchedulerBlocks,
+  normalizeSchedulerDateKey,
+  removeSchedulerTimeEntriesForBlocks,
+  removeSchedulerTimeEntry,
+  resizeSchedulerBlock,
+  taskTodayBlocks,
+  timeFromMinutes,
+  upsertSchedulerTimeEntry
+} from "./schedulerModel.js";
+
+function cssEscape(value) {
+  if (window.CSS && typeof window.CSS.escape === "function") return window.CSS.escape(value);
+  return String(value).replace(/[^a-zA-Z0-9_\-]/g, "\\$&");
+}
+
+function todayKeyLocal() {
+  return toDateKey(new Date());
+}
+
+function nowMinutesLocal() {
+  const now = new Date();
+  return now.getHours() * 60 + now.getMinutes();
+}
+
+function minutesLabel(totalMinutes) {
+  const mins = Math.max(0, Math.floor(Number(totalMinutes) || 0));
+  const h = Math.floor(mins / 60) % 24;
+  const m = mins % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+function formatDuration(minutes) {
+  const n = Math.max(0, Math.floor(Number(minutes) || 0));
+  if (n < 60) return `${n}m`;
+  const h = Math.floor(n / 60);
+  const m = n % 60;
+  return m ? `${h}h ${m}m` : `${h}h`;
+}
+
+function blockEndMinutes(block) {
+  return minutesFromTime(block.startTime) + Math.max(0, Number(block.durationMinutes) || 0);
+}
+
+function blockIsCurrent(block, todayKey, minuteNow) {
+  if (normalizeSchedulerDateKey(block?.dateKey) !== todayKey) return false;
+  const start = minutesFromTime(block.startTime);
+  const end = blockEndMinutes(block);
+  return minuteNow >= start && minuteNow < end;
+}
+
+function blockIsPast(block, todayKey, minuteNow) {
+  if (normalizeSchedulerDateKey(block?.dateKey) !== todayKey) return false;
+  return blockEndMinutes(block) <= minuteNow;
+}
+
+function isTaskDone(task) {
+  return task?.done === true;
+}
+
+export async function initSchedulerTool(deps, context = {}) {
+  const {
+    getAllTasks,
+    addTask,
+    getAllCommitments,
+    getAllTopics,
+    escapeHtml,
+    onTopicActivity
+  } = deps;
+
+  const $ = (id) => document.getElementById(id);
+  const el = {
+    root: $("schedulerTool"),
+    meta: $("schedulerMeta"),
+    status: $("schedulerStatus"),
+    todayList: $("schedulerTodayList"),
+    allList: $("schedulerAllList"),
+    todayCount: $("schedulerTodayCount"),
+    allCount: $("schedulerAllCount"),
+    timeline: $("schedulerTimeline"),
+    timelineWrap: $("schedulerTimelineWrap"),
+    timelineHint: $("schedulerTimelineHint"),
+    popover: $("schedulerBlockPopover"),
+    popoverTitle: $("schedulerPopoverTitle"),
+    popoverStart: $("schedulerPopoverStart"),
+    popoverDuration: $("schedulerPopoverDuration"),
+    popoverMinus30: $("schedulerPopoverMinus30"),
+    popoverPlus30: $("schedulerPopoverPlus30"),
+    popoverDone: $("schedulerPopoverDone"),
+    popoverCompleteTask: $("schedulerPopoverCompleteTask"),
+    popoverAddAnother: $("schedulerPopoverAddAnother"),
+    popoverRemoveBlock: $("schedulerPopoverRemoveBlock"),
+    popoverRemoveToday: $("schedulerPopoverRemoveToday"),
+    popoverClose: $("schedulerPopoverClose"),
+    popoverNote: $("schedulerPopoverNote")
+  };
+
+  const state = {
+    tasks: [],
+    commitments: [],
+    topics: [],
+    todayKey: todayKeyLocal(),
+    selectedTaskId: "",
+    selectedBlockId: "",
+    placementTaskId: "",
+    statusTimer: null,
+    dragTaskId: ""
+  };
+
+  function setStatus(message, isError = false) {
+    if (!el.status) return;
+    el.status.textContent = message || "";
+    el.status.classList.toggle("error", !!isError);
+    if (state.statusTimer) window.clearTimeout(state.statusTimer);
+    state.statusTimer = window.setTimeout(() => {
+      if (!el.status?.isConnected) return;
+      el.status.textContent = "";
+      el.status.classList.remove("error");
+    }, 2600);
+  }
+
+  function taskById(taskId) {
+    return state.tasks.find((task) => task && task.id === taskId) || null;
+  }
+
+  function findBlockById(blockId) {
+    const id = String(blockId || "");
+    if (!id) return null;
+    for (const task of state.tasks) {
+      const blocks = taskTodayBlocks(task, state.todayKey);
+      const block = blocks.find((item) => item.id === id);
+      if (block) return { task, block };
+    }
+    return null;
+  }
+
+  function replaceTask(updated) {
+    state.tasks = state.tasks.map((task) => (task.id === updated.id ? updated : task));
+  }
+
+  async function refresh({ rerender = true } = {}) {
+    const [tasks, commitments, topics] = await Promise.all([
+      getAllTasks(),
+      typeof getAllCommitments === "function" ? getAllCommitments() : Promise.resolve([]),
+      typeof getAllTopics === "function" ? getAllTopics() : Promise.resolve([])
+    ]);
+    state.tasks = Array.isArray(tasks) ? tasks : [];
+    state.commitments = Array.isArray(commitments) ? commitments : [];
+    state.topics = Array.isArray(topics) ? topics : [];
+    state.todayKey = todayKeyLocal();
+    if (state.selectedTaskId && !taskById(state.selectedTaskId)) state.selectedTaskId = "";
+    if (state.selectedBlockId && !findBlockById(state.selectedBlockId)) state.selectedBlockId = "";
+    if (state.placementTaskId && !taskById(state.placementTaskId)) state.placementTaskId = "";
+    if (rerender) render();
+  }
+
+  function taskMetaText(task) {
+    const parts = [];
+    if (task.subject) parts.push(task.subject);
+    if (task.dueDate) parts.push(`Due ${task.dueDate}`);
+    const est = formatEstimateMinutes(task.estimateMinutes);
+    if (est) parts.push(`Est ${est}`);
+    return parts.join(" · ");
+  }
+
+  function renderTaskCard(task, { showStageAction = false, showUnstageAction = false } = {}) {
+    const selected = state.selectedTaskId === task.id;
+    const title = escapeHtml(task.title || "Untitled task");
+    const meta = taskMetaText(task);
+    const estimate = Math.max(SCHEDULER_MIN_BLOCK_MINUTES, defaultBlockDurationForTask(task));
+    return `
+      <article class="scheduler-task-card ${selected ? "is-selected" : ""}" data-task-id="${escapeHtml(task.id)}" draggable="true" tabindex="0" aria-label="Task ${title}">
+        <div class="scheduler-task-title">${title}</div>
+        ${meta ? `<div class="scheduler-task-meta"><span>${escapeHtml(meta)}</span></div>` : ""}
+        <div class="scheduler-task-actions">
+          ${showStageAction ? `<button type="button" class="scheduler-btn primary" data-action="stage-task" data-task-id="${escapeHtml(task.id)}">Add to today</button>` : ""}
+          ${showUnstageAction ? `<button type="button" class="scheduler-btn" data-action="unstage-task" data-task-id="${escapeHtml(task.id)}">Remove from today</button>` : ""}
+          <button type="button" class="scheduler-btn" data-action="select-task" data-task-id="${escapeHtml(task.id)}">${selected ? "Selected for placement" : "Select for slot"}</button>
+        </div>
+        <div class="scheduler-task-meta"><span>Default block: ${escapeHtml(formatDuration(estimate))}</span></div>
+      </article>`;
+  }
+
+  function renderRail() {
+    const { todayUnassigned, allTasks } = buildSchedulerRail(state.tasks, state.todayKey);
+    if (el.todayCount) el.todayCount.textContent = String(todayUnassigned.length);
+    if (el.allCount) el.allCount.textContent = String(allTasks.length);
+
+    if (el.todayList) {
+      el.todayList.innerHTML = todayUnassigned.length
+        ? todayUnassigned.map((task) => renderTaskCard(task, { showUnstageAction: true })).join("")
+        : `<div class="scheduler-empty">No unassigned tasks staged for today. Stage a task from the list below, then place it on the timeline.</div>`;
+    }
+    if (el.allList) {
+      el.allList.innerHTML = allTasks.length
+        ? allTasks.map((task) => renderTaskCard(task, { showStageAction: true })).join("")
+        : `<div class="scheduler-empty">No other open tasks. All open tasks appear here for triage.</div>`;
+    }
+  }
+
+  function getTimelineItems() {
+    const anchors = buildSchedulerAnchors({ tasks: state.tasks, commitments: state.commitments, todayKey: state.todayKey })
+      .map((a) => ({ ...a, itemType: "anchor" }));
+    const blocks = [];
+    for (const task of state.tasks) {
+      for (const block of taskTodayBlocks(task, state.todayKey)) {
+        const startMinutes = minutesFromTime(block.startTime);
+        blocks.push({
+          itemType: "block",
+          id: block.id,
+          taskId: task.id,
+          title: String(task.title || "").trim() || "Untitled task",
+          startMinutes,
+          endMinutes: startMinutes + block.durationMinutes,
+          startTime: block.startTime,
+          durationMinutes: block.durationMinutes,
+          done: block.done === true,
+          taskDone: isTaskDone(task),
+          completedAt: block.completedAt || null
+        });
+      }
+    }
+    return { anchors, blocks };
+  }
+
+  function renderTimeline() {
+    if (!el.timeline) return;
+    const { anchors, blocks } = getTimelineItems();
+    const combined = markOverlaps([...anchors, ...blocks].map((item) => ({ ...item })));
+    const laidOut = layoutTimelineItems(combined);
+    const byId = new Map(laidOut.map((item) => [`${item.itemType}:${item.id}`, item]));
+
+    const nowMin = nowMinutesLocal();
+    const showNow = state.todayKey === todayKeyLocal();
+    const parts = [];
+
+    for (let hour = 0; hour < 24; hour += 1) {
+      const top = hour * 60;
+      parts.push(`<div class="scheduler-hour-label" style="top:${top}px">${String(hour).padStart(2, "0")}:00</div>`);
+    }
+
+    for (let m = 0; m < SCHEDULER_DAY_MINUTES; m += SCHEDULER_SNAP_MINUTES) {
+      const label = `Place selected task at ${minutesLabel(m)}`;
+      parts.push(`<button type="button" class="scheduler-slot" data-action="slot" data-start-minutes="${m}" style="top:${m}px;height:${SCHEDULER_SNAP_MINUTES}px" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}"></button>`);
+    }
+
+    for (const anchor of anchors) {
+      const laid = byId.get(`anchor:${anchor.id}`) || anchor;
+      const laneCount = Math.max(1, Number(laid.laneCount) || 1);
+      const lane = Math.max(0, Number(laid.lane) || 0);
+      const width = 100 / laneCount;
+      const left = lane * width;
+      const top = anchor.startMinutes;
+      const height = Math.max(24, anchor.endMinutes - anchor.startMinutes);
+      const overlap = laid.overlaps ? " overlaps" : "";
+      const done = anchor.done ? " is-done" : "";
+      parts.push(`
+        <div class="scheduler-anchor${overlap}${done}" style="top:${top}px;height:${height}px;left:calc(${left}% + 2px);width:calc(${width}% - 4px);" aria-hidden="true" title="${escapeHtml(anchor.title)}">
+          <div class="scheduler-block-title">${escapeHtml(anchor.title)}</div>
+          <div class="scheduler-block-time">${escapeHtml(minutesLabel(anchor.startMinutes))}–${escapeHtml(minutesLabel(anchor.endMinutes))}${anchor.kind === "commitment" ? " · commitment" : " · fixed slot"}</div>
+        </div>`);
+    }
+
+    for (const block of blocks) {
+      const laid = byId.get(`block:${block.id}`) || block;
+      const laneCount = Math.max(1, Number(laid.laneCount) || 1);
+      const lane = Math.max(0, Number(laid.lane) || 0);
+      const width = 100 / laneCount;
+      const left = lane * width;
+      const top = block.startMinutes;
+      const height = Math.max(28, block.endMinutes - block.startMinutes);
+      const overlap = laid.overlaps ? " overlaps" : "";
+      const selected = state.selectedBlockId === block.id ? " is-selected" : "";
+      const done = block.done ? " is-done" : "";
+      const taskDone = block.taskDone ? " is-task-done" : "";
+      const current = blockIsCurrent(block, state.todayKey, nowMin) ? " is-current" : "";
+      const past = (!current && blockIsPast(block, state.todayKey, nowMin)) ? " is-past" : "";
+      const label = `${block.title}, ${minutesLabel(block.startMinutes)} to ${minutesLabel(block.endMinutes)}, ${formatDuration(block.durationMinutes)}`;
+      parts.push(`
+        <button type="button" class="scheduler-block${selected}${done}${taskDone}${current}${past}${overlap}" data-action="select-block" data-block-id="${escapeHtml(block.id)}" data-task-id="${escapeHtml(block.taskId)}" style="top:${top}px;height:${height}px;left:calc(${left}% + 2px);width:calc(${width}% - 4px);" aria-label="${escapeHtml(label)}">
+          <div class="scheduler-block-title">${escapeHtml(block.title)}</div>
+          <div class="scheduler-block-time">${escapeHtml(minutesLabel(block.startMinutes))}–${escapeHtml(minutesLabel(block.endMinutes))} · ${escapeHtml(formatDuration(block.durationMinutes))}</div>
+          <div class="scheduler-block-badges">
+            ${laid.overlaps ? `<span class="scheduler-badge conflict">Overlap</span>` : ""}
+            ${block.done ? `<span class="scheduler-badge">Logged</span>` : ""}
+            ${block.taskDone ? `<span class="scheduler-badge">Task done</span>` : ""}
+          </div>
+        </button>`);
+    }
+
+    if (showNow && nowMin >= 0 && nowMin <= SCHEDULER_DAY_MINUTES) {
+      parts.push(`<div class="scheduler-now-line" style="top:${nowMin}px" aria-hidden="true"></div>`);
+    }
+
+    el.timeline.innerHTML = parts.join("");
+  }
+
+  function openBlockPopover(blockId) {
+    state.selectedBlockId = String(blockId || "");
+    const found = findBlockById(state.selectedBlockId);
+    if (!found) {
+      closeBlockPopover();
+      return;
+    }
+    const { task, block } = found;
+    el.popover?.classList.add("visible");
+    if (el.popoverTitle) el.popoverTitle.textContent = task.title || "Untitled task";
+    if (el.popoverStart) el.popoverStart.value = block.startTime;
+    if (el.popoverDuration) el.popoverDuration.value = String(block.durationMinutes);
+    if (el.popoverDone) {
+      el.popoverDone.textContent = block.done ? "Unmark block done" : "Mark block done";
+      el.popoverDone.disabled = false;
+    }
+    if (el.popoverCompleteTask) {
+      el.popoverCompleteTask.textContent = isTaskDone(task) ? "Reopen task" : "Complete task";
+    }
+    const locked = block.done === true; // slice 2 rule, harmless in slice 1
+    if (el.popoverStart) el.popoverStart.disabled = locked;
+    if (el.popoverDuration) el.popoverDuration.disabled = locked;
+    if (el.popoverMinus30) el.popoverMinus30.disabled = locked;
+    if (el.popoverPlus30) el.popoverPlus30.disabled = locked;
+    if (el.popoverNote) {
+      const parts = [];
+      parts.push(`Scheduled ${block.startTime}–${minutesLabel(blockEndMinutes(block))} (${formatDuration(block.durationMinutes)}).`);
+      if (block.done) parts.push("This block is logged. Unmark it before moving or resizing.");
+      if (isTaskDone(task)) parts.push("Task is completed.");
+      el.popoverNote.textContent = parts.join(" ");
+    }
+  }
+
+  function closeBlockPopover() {
+    state.selectedBlockId = "";
+    el.popover?.classList.remove("visible");
+  }
+
+  function syncPopoverIfOpen() {
+    if (state.selectedBlockId) openBlockPopover(state.selectedBlockId);
+  }
+
+  async function stageTask(taskId) {
+    const task = taskById(taskId);
+    if (!task) return;
+    if (isTaskDone(task)) { setStatus("Completed tasks are hidden from the schedule rail.", true); return; }
+    try {
+      const updated = await addTask({ ...task, plannedDate: state.todayKey });
+      replaceTask(updated);
+      setStatus("Task staged for today.");
+      render();
+    } catch {
+      setStatus("Could not stage task.", true);
+    }
+  }
+
+  async function removeTaskFromToday(taskId) {
+    const task = taskById(taskId);
+    if (!task) return;
+    const todayBlocks = taskTodayBlocks(task, state.todayKey);
+    const blockIds = todayBlocks.map((b) => b.id);
+    const remainingBlocks = normalizeSchedulerBlocks(task.schedulerBlocks).filter((b) => b.dateKey !== state.todayKey);
+    const { entries } = removeSchedulerTimeEntriesForBlocks(task.timeEntries || [], blockIds);
+    const plannedDate = normalizeSchedulerDateKey(task.plannedDate) === state.todayKey ? "" : (normalizeSchedulerDateKey(task.plannedDate) || "");
+    try {
+      const updated = await addTask({ ...task, plannedDate, schedulerBlocks: remainingBlocks, timeEntries: entries });
+      replaceTask(updated);
+      if (state.selectedTaskId === taskId) state.selectedTaskId = "";
+      if (state.selectedBlockId && blockIds.includes(state.selectedBlockId)) closeBlockPopover();
+      setStatus("Removed from today.");
+      render();
+    } catch {
+      setStatus("Could not remove task from today.", true);
+    }
+  }
+
+  function makeId() {
+    return (typeof crypto !== "undefined" && crypto.randomUUID) ? crypto.randomUUID() : `blk-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  }
+
+  async function placeTaskAt(taskId, startMinutes, { mode = "place" } = {}) {
+    const task = taskById(taskId);
+    if (!task) return;
+    if (isTaskDone(task)) { setStatus("Completed tasks cannot be scheduled.", true); return; }
+    const todayBlocks = taskTodayBlocks(task, state.todayKey);
+    const existing = todayBlocks[0] || null;
+    if (mode === "add-another") {
+      // Slice 3: add another block; keep existing.
+      const baseMinutes = clampBlockStart(startMinutes, defaultBlockDurationForTask(task), SCHEDULER_SNAP_MINUTES);
+      const block = createSchedulerBlock({ task, dateKey: state.todayKey, startMinutes: baseMinutes, durationMinutes: defaultBlockDurationForTask(task), createId: makeId });
+      if (!block) { setStatus("Could not place block.", true); return; }
+      try {
+        const updated = await addTask({
+          ...task,
+          plannedDate: state.todayKey,
+          schedulerBlocks: [...normalizeSchedulerBlocks(task.schedulerBlocks), block]
+        });
+        replaceTask(updated);
+        state.selectedTaskId = "";
+        state.placementTaskId = "";
+        state.selectedBlockId = block.id;
+        setStatus("Focus block added.");
+        render();
+        openBlockPopover(block.id);
+      } catch {
+        setStatus("Could not add block.", true);
+      }
+      return;
+    }
+
+    if (existing) {
+      // Slice 1: move existing block.
+      const moved = moveSchedulerBlock(existing, startMinutes, SCHEDULER_SNAP_MINUTES);
+      if (!moved) { setStatus("Could not move block.", true); return; }
+      const nextBlocks = normalizeSchedulerBlocks(task.schedulerBlocks).map((b) => (b.id === existing.id ? moved : b));
+      try {
+        const updated = await addTask({ ...task, plannedDate: state.todayKey, schedulerBlocks: nextBlocks });
+        replaceTask(updated);
+        state.selectedTaskId = "";
+        state.placementTaskId = "";
+        state.selectedBlockId = moved.id;
+        setStatus("Focus block moved.");
+        render();
+        openBlockPopover(moved.id);
+      } catch {
+        setStatus("Could not move block.", true);
+      }
+      return;
+    }
+
+    const block = createSchedulerBlock({ task, dateKey: state.todayKey, startMinutes, durationMinutes: defaultBlockDurationForTask(task), createId: makeId });
+    if (!block) { setStatus("Could not place block.", true); return; }
+    try {
+      const updated = await addTask({
+        ...task,
+        plannedDate: state.todayKey,
+        schedulerBlocks: [...normalizeSchedulerBlocks(task.schedulerBlocks), block]
+      });
+      replaceTask(updated);
+      state.selectedTaskId = "";
+      state.placementTaskId = "";
+      state.selectedBlockId = block.id;
+      setStatus("Focus block placed.");
+      render();
+      openBlockPopover(block.id);
+    } catch {
+      setStatus("Could not place block.", true);
+    }
+  }
+
+  async function moveBlock(blockId, startMinutes) {
+    const found = findBlockById(blockId);
+    if (!found) return;
+    const { task, block } = found;
+    if (block.done) { setStatus("Unmark the block before moving it.", true); return; }
+    const moved = moveSchedulerBlock(block, startMinutes, SCHEDULER_SNAP_MINUTES);
+    if (!moved) return;
+    const nextBlocks = normalizeSchedulerBlocks(task.schedulerBlocks).map((b) => (b.id === block.id ? moved : b));
+    try {
+      const updated = await addTask({ ...task, schedulerBlocks: nextBlocks });
+      replaceTask(updated);
+      state.selectedBlockId = moved.id;
+      render();
+      openBlockPopover(moved.id);
+    } catch {
+      setStatus("Could not move block.", true);
+    }
+  }
+
+  async function resizeBlock(blockId, durationMinutes) {
+    const found = findBlockById(blockId);
+    if (!found) return;
+    const { task, block } = found;
+    if (block.done) { setStatus("Unmark the block before resizing it.", true); return; }
+    const resized = resizeSchedulerBlock(block, durationMinutes, SCHEDULER_SNAP_MINUTES);
+    if (!resized) return;
+    const nextBlocks = normalizeSchedulerBlocks(task.schedulerBlocks).map((b) => (b.id === block.id ? resized : b));
+    try {
+      const updated = await addTask({ ...task, schedulerBlocks: nextBlocks });
+      replaceTask(updated);
+      state.selectedBlockId = resized.id;
+      render();
+      openBlockPopover(resized.id);
+    } catch {
+      setStatus("Could not resize block.", true);
+    }
+  }
+
+  async function removeBlock(blockId) {
+    const found = findBlockById(blockId);
+    if (!found) return;
+    const { task, block } = found;
+    const nextBlocks = normalizeSchedulerBlocks(task.schedulerBlocks).filter((b) => b.id !== block.id);
+    const { entries } = removeSchedulerTimeEntry(task.timeEntries || [], block.id);
+    // If no today blocks remain, keep plannedDate? "Removing one block does not clear other blocks or plannedDate" (slice 3)
+    // But if this was the last today block, the task becomes unassigned - plannedDate can remain (staged) or be cleared?
+    // "Remove from today removes block(s) and clears today staging" - that's for explicit Remove from today action.
+    // Removing a single block: keep plannedDate.
+    try {
+      const updated = await addTask({ ...task, schedulerBlocks: nextBlocks, timeEntries: entries });
+      replaceTask(updated);
+      if (state.selectedBlockId === blockId) closeBlockPopover();
+      setStatus("Block removed.");
+      render();
+    } catch {
+      setStatus("Could not remove block.", true);
+    }
+  }
+
+  function selectedTaskForPlacement() {
+    const id = state.placementTaskId || state.selectedTaskId;
+    return id ? taskById(id) : null;
+  }
+
+  async function handleSlotClick(startMinutes) {
+    const task = selectedTaskForPlacement();
+    if (!task) {
+      setStatus("Select a task from the rail, then click a time slot to place it.", true);
+      return;
+    }
+    const mode = state.placementTaskId ? "add-another" : "place";
+    await placeTaskAt(task.id, startMinutes, { mode });
+  }
+
+  function onRailClick(event) {
+    const btn = event.target.closest("[data-action]");
+    if (!btn) return;
+    const action = btn.dataset.action;
+    const taskId = btn.dataset.taskId;
+    if (action === "stage-task") { void stageTask(taskId); return; }
+    if (action === "unstage-task") { void removeTaskFromToday(taskId); return; }
+    if (action === "select-task") {
+      state.selectedTaskId = (state.selectedTaskId === taskId) ? "" : String(taskId || "");
+      state.placementTaskId = "";
+      render();
+      if (state.selectedTaskId) setStatus("Task selected. Click a timeline slot to place a focus block.");
+      return;
+    }
+  }
+
+  function onRailDragStart(event) {
+    const card = event.target.closest("[data-task-id]");
+    if (!card) return;
+    const taskId = card.dataset.taskId || "";
+    state.dragTaskId = taskId;
+    event.dataTransfer?.setData("text/plain", taskId);
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
+  }
+
+  function onRailDragEnd() {
+    state.dragTaskId = "";
+  }
+
+  function onTimelineDragOver(event) {
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+  }
+
+  function onTimelineDrop(event) {
+    event.preventDefault();
+    const taskId = event.dataTransfer?.getData("text/plain") || state.dragTaskId;
+    if (!taskId) return;
+    const rect = el.timeline.getBoundingClientRect();
+    const y = Math.max(0, Math.min(SCHEDULER_DAY_MINUTES, event.clientY - rect.top + el.timelineWrap.scrollTop));
+    const startMinutes = clampBlockStart(y, defaultBlockDurationForTask(taskById(taskId)), SCHEDULER_SNAP_MINUTES);
+    void placeTaskAt(taskId, startMinutes, { mode: state.placementTaskId === taskId ? "add-another" : "place" });
+  }
+
+  function onTimelineClick(event) {
+    const slot = event.target.closest('[data-action="slot"]');
+    if (slot) {
+      const startMinutes = Number(slot.dataset.startMinutes);
+      void handleSlotClick(startMinutes);
+      return;
+    }
+    const blockBtn = event.target.closest('[data-action="select-block"]');
+    if (blockBtn) {
+      const blockId = blockBtn.dataset.blockId;
+      state.selectedTaskId = "";
+      openBlockPopover(blockId);
+      render();
+      return;
+    }
+  }
+
+  function onPopoverClick(event) {
+    const btn = event.target.closest("button[data-action], button");
+    if (!btn) return;
+    const id = state.selectedBlockId;
+    if (btn === el.popoverClose) { closeBlockPopover(); render(); return; }
+    if (btn === el.popoverRemoveBlock) { void removeBlock(id); return; }
+    if (btn === el.popoverRemoveToday) {
+      const found = findBlockById(id);
+      if (found) void removeTaskFromToday(found.task.id);
+      return;
+    }
+    if (btn === el.popoverMinus30) {
+      const found = findBlockById(id);
+      if (!found) return;
+      void resizeBlock(id, found.block.durationMinutes - 30);
+      return;
+    }
+    if (btn === el.popoverPlus30) {
+      const found = findBlockById(id);
+      if (!found) return;
+      void resizeBlock(id, found.block.durationMinutes + 30);
+      return;
+    }
+    if (btn === el.popoverAddAnother) {
+      const found = findBlockById(id);
+      if (!found) return;
+      state.placementTaskId = found.task.id;
+      state.selectedTaskId = found.task.id;
+      closeBlockPopover();
+      render();
+      setStatus("Placement mode: click a timeline slot to add another block for this task.");
+      return;
+    }
+    if (btn === el.popoverDone) { void toggleBlockDone(id); return; }
+    if (btn === el.popoverCompleteTask) {
+      const found = findBlockById(id);
+      if (found) void toggleTaskDone(found.task.id);
+      return;
+    }
+  }
+
+  function onPopoverStartChange() {
+    const found = findBlockById(state.selectedBlockId);
+    if (!found) return;
+    const mins = minutesFromTime(el.popoverStart?.value || "");
+    if (!Number.isFinite(mins)) { setStatus("Enter a valid start time.", true); return; }
+    void moveBlock(found.block.id, mins);
+  }
+
+  function onPopoverDurationChange() {
+    const found = findBlockById(state.selectedBlockId);
+    if (!found) return;
+    const val = Number(el.popoverDuration?.value);
+    if (!Number.isFinite(val)) { setStatus("Enter a valid duration.", true); return; }
+    void resizeBlock(found.block.id, Math.floor(val));
+  }
+
+  async function toggleBlockDone(blockId) {
+    // Implemented in Slice 2.
+    setStatus("Block logging is not available yet.", true);
+  }
+
+  async function toggleTaskDone(taskId) {
+    // Implemented in Slice 2.
+    setStatus("Task completion from scheduler is not available yet.", true);
+  }
+
+  function renderMeta() {
+    if (!el.meta) return;
+    const { todayUnassigned, allTasks } = buildSchedulerRail(state.tasks, state.todayKey);
+    const placedCount = state.tasks.filter((task) => taskTodayBlocks(task, state.todayKey).length > 0).length;
+    el.meta.textContent = `${placedCount} placed · ${todayUnassigned.length} staged · ${allTasks.length + todayUnassigned.length} open for triage`;
+  }
+
+  function render() {
+    if (!el.root?.isConnected) return;
+    renderMeta();
+    renderRail();
+    renderTimeline();
+    // Slice 1: hide slice 2/3 controls until implemented.
+    if (el.popoverDone) el.popoverDone.style.display = "none";
+    if (el.popoverCompleteTask) el.popoverCompleteTask.style.display = "none";
+    if (el.popoverAddAnother) el.popoverAddAnother.style.display = "none";
+    syncPopoverIfOpen();
+  }
+
+  // Events
+  el.todayList?.addEventListener("click", onRailClick);
+  el.allList?.addEventListener("click", onRailClick);
+  el.todayList?.addEventListener("dragstart", onRailDragStart);
+  el.allList?.addEventListener("dragstart", onRailDragStart);
+  el.todayList?.addEventListener("dragend", onRailDragEnd);
+  el.allList?.addEventListener("dragend", onRailDragEnd);
+  el.timeline?.addEventListener("dragover", onTimelineDragOver);
+  el.timeline?.addEventListener("drop", onTimelineDrop);
+  el.timeline?.addEventListener("click", onTimelineClick);
+  el.popover?.addEventListener("click", onPopoverClick);
+  el.popoverStart?.addEventListener("change", onPopoverStartChange);
+  el.popoverDuration?.addEventListener("change", onPopoverDurationChange);
+
+  function onKeyDown(event) {
+    if (event.key === "Escape") {
+      if (state.placementTaskId) {
+        state.placementTaskId = "";
+        state.selectedTaskId = "";
+        render();
+        setStatus("Placement cancelled.");
+        return;
+      }
+      if (state.selectedBlockId) {
+        closeBlockPopover();
+        render();
+      }
+    }
+  }
+  document.addEventListener("keydown", onKeyDown);
+
+  const nowTimer = window.setInterval(() => {
+    if (!el.root?.isConnected) return;
+    // refresh current-time line / past state
+    renderTimeline();
+    syncPopoverIfOpen();
+  }, 60000);
+
+  window.__neuronetSchedulerRefresh = () => { void refresh(); };
+  window.__neuronetSchedulerCleanup = () => {
+    window.removeEventListener?.("keydown", onKeyDown);
+    document.removeEventListener("keydown", onKeyDown);
+    window.clearInterval(nowTimer);
+    if (state.statusTimer) window.clearTimeout(state.statusTimer);
+    try { delete window.__neuronetSchedulerRefresh; } catch { window.__neuronetSchedulerRefresh = undefined; }
+    try { delete window.__neuronetSchedulerCleanup; } catch { window.__neuronetSchedulerCleanup = undefined; }
+  };
+
+  await refresh();
+}
