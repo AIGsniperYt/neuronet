@@ -129,7 +129,16 @@ export function normalizeLinkedTask(raw) {
   const id = String(raw.id || "").trim();
   const title = cleanLabel(raw.title || "");
   if (!kind || !id) return null;
-  return { kind, id, title };
+  const out = { kind, id, title };
+  if (kind === "task") {
+    const subtaskId = String(raw.subtaskId || "").trim();
+    const subtaskTitle = cleanLabel(String(raw.subtaskTitle || "").replace(/\s+/g, " "));
+    if (subtaskId) {
+      out.subtaskId = subtaskId;
+      out.subtaskTitle = subtaskTitle;
+    }
+  }
+  return out;
 }
 
 function clampMs(value, fallback) {
@@ -753,7 +762,12 @@ export function createTimerStore({ storage = null, now = () => Date.now(), tickM
     linkTask(linkedTask, { prefillLabel = true } = {}) {
       const next = normalizeLinkedTask(linkedTask);
       if (!next) return;
-      const label = prefillLabel ? (cleanLabel(next.title) || state.label) : state.label;
+      const baseTitle = cleanLabel(next.title || "");
+      const subtaskTitle = cleanLabel(next.subtaskTitle || "");
+      const linkLabel = next.subtaskId
+        ? (baseTitle ? `${baseTitle} — ${subtaskTitle || "Subtask"}` : (subtaskTitle || "Subtask"))
+        : baseTitle;
+      const label = prefillLabel ? (cleanLabel(linkLabel) || state.label) : state.label;
       state = { ...state, linkedTask: next, label };
       emit("change");
     },

@@ -1009,20 +1009,45 @@
       font-size: var(--text-xs, 0.76rem);
     }
     .task-subtask-item {
-      display: inline-flex;
+      display: flex;
       align-items: flex-start;
       gap: 8px;
       color: var(--text-main);
       font-size: var(--text-sm, 0.84rem);
+    }
+    .task-subtask-main {
+      display: inline-flex;
+      align-items: flex-start;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
       cursor: pointer;
     }
     .task-subtask-item input[type="checkbox"] {
       margin-top: 2px;
       accent-color: var(--accent);
     }
-    .task-subtask-item.done span {
+    .task-subtask-item.done .task-subtask-main span {
       color: var(--text-muted);
       text-decoration: line-through;
+    }
+    .task-subtask-timer {
+      flex: 0 0 auto;
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 2px 4px;
+      border-radius: 6px;
+      font: inherit;
+      line-height: 1;
+      opacity: 0.7;
+    }
+    .task-subtask-timer:hover,
+    .task-subtask-timer:focus-visible {
+      color: var(--accent);
+      background: rgba(var(--accent-rgb), 0.08);
+      opacity: 1;
     }
     @media (max-width: 600px) {
       .tasks-subtask-add { grid-template-columns: 1fr; }

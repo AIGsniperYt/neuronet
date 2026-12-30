@@ -345,6 +345,9 @@ export async function run() {
   eq("normalizeLinkedTask valid commitment", normalizeLinkedTask({ kind: "commitment", id: "c1", title: "Practice" }), { kind: "commitment", id: "c1", title: "Practice" });
   eq("normalizeLinkedTask rejects bad kind", normalizeLinkedTask({ kind: "nope", id: "x", title: "x" }), null);
   eq("normalizeLinkedTask rejects missing id", normalizeLinkedTask({ kind: "task", id: "", title: "x" }), null);
+  eq("normalizeLinkedTask preserves subtask context", normalizeLinkedTask({ kind: "task", id: "t1", title: "Read", subtaskId: "s1", subtaskTitle: "Chapter 1" }), { kind: "task", id: "t1", title: "Read", subtaskId: "s1", subtaskTitle: "Chapter 1" });
+  eq("normalizeLinkedTask drops subtask context on commitment", normalizeLinkedTask({ kind: "commitment", id: "c1", title: "Practice", subtaskId: "s1", subtaskTitle: "x" }), { kind: "commitment", id: "c1", title: "Practice" });
+  eq("normalizeLinkedTask squashes multiline subtask title", normalizeLinkedTask({ kind: "task", id: "t1", title: "Read", subtaskId: "s1", subtaskTitle: " Chapter\n  one " }).subtaskTitle, "Chapter one");
 
   clock = start;
   const logs = [];
@@ -361,6 +364,14 @@ export async function run() {
   clock = start + 25 * 60 * 1000 + 1;
   // (no interval ticking in this test; finish is exercised below via pause-at-end)
   linkedStore.dispose();
+
+  const subtaskStore = createTimerStore({ storage: memoryStorage(), now: () => clock, tickMs: 10_000 });
+  subtaskStore.linkTask({ kind: "task", id: "task-sub", title: "Essay", subtaskId: "sub-1", subtaskTitle: "Intro" });
+  eq("linkTask attaches subtask context", subtaskStore.getState().linkedTask, { kind: "task", id: "task-sub", title: "Essay", subtaskId: "sub-1", subtaskTitle: "Intro" });
+  eq("linkTask prefills task + subtask label", subtaskStore.getState().label, "Essay — Intro");
+  subtaskStore.linkTask({ kind: "task", id: "task-sub", title: "T".repeat(60), subtaskId: "sub-1", subtaskTitle: "S".repeat(60) });
+  eq("linkTask caps prefilled label length", subtaskStore.getState().label.length, 80);
+  subtaskStore.dispose();
 
   // timed finish logs once and clears link
   clock = start;

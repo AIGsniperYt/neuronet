@@ -61,6 +61,7 @@ export function initTimerDock({ store, toast, openTool, isToolActive }) {
   const finishBtn = document.getElementById("timerDockFinish");
   const linkedEl = document.getElementById("timerDockLinked");
   const linkedTitleEl = document.getElementById("timerDockLinkedTitle");
+  const linkedLabelEl = document.getElementById("timerDockLinkedLabel");
   const linkedClearBtn = document.getElementById("timerDockLinkedClear");
 
   const baseTitle = document.title || "NeuroNet";
@@ -284,7 +285,27 @@ export function initTimerDock({ store, toast, openTool, isToolActive }) {
     }
     const linked = state.linkedTask;
     if (linkedEl) linkedEl.hidden = !linked;
-    if (linkedTitleEl) linkedTitleEl.textContent = linked?.title || linked?.id || "";
+    if (linkedTitleEl) {
+      if (!linked) {
+        linkedTitleEl.textContent = "";
+      } else if (linked.kind === "task" && linked.subtaskId) {
+        const taskTitle = linked.title || "Task";
+        const subtaskTitle = linked.subtaskTitle || "Subtask";
+        linkedTitleEl.textContent = `${taskTitle} › ${subtaskTitle}`;
+      } else {
+        linkedTitleEl.textContent = linked.title || linked.id || "";
+      }
+    }
+    if (linkedLabelEl) {
+      const isSubtask = !!(linked?.kind === "task" && linked?.subtaskId);
+      const isTask = linked?.kind === "task";
+      linkedLabelEl.textContent = !linked ? "Tracking"
+        : isSubtask ? "Tracking subtask"
+        : isTask ? "Tracking task"
+        : "Tracking";
+    }
+    if (linkedEl) linkedEl.dataset.linkedKind = linked?.kind || "";
+    if (linkedEl) linkedEl.dataset.linkedSubtask = linked?.subtaskId ? "1" : "0";
     if (autoInput) autoInput.checked = settings.autoStart;
     if (soundBtn) {
       soundBtn.setAttribute("aria-pressed", String(settings.sound));

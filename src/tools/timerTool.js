@@ -178,7 +178,29 @@ export function initTimerTool({ store, onMinimise }) {
 
     const linked = state.linkedTask;
     if (linkedEl) linkedEl.hidden = !linked;
-    if (linkedTitleEl) linkedTitleEl.textContent = linked?.title || linked?.id || "";
+    if (linkedTitleEl) {
+      if (!linked) {
+        linkedTitleEl.textContent = "";
+      } else if (linked.kind === "task" && linked.subtaskId) {
+        const taskTitle = linked.title || "Task";
+        const subtaskTitle = linked.subtaskTitle || "Subtask";
+        linkedTitleEl.textContent = `${taskTitle} › ${subtaskTitle}`;
+      } else {
+        linkedTitleEl.textContent = linked.title || linked.id || "";
+      }
+    }
+    const linkedLabelEl = linkedEl?.querySelector(".timer-linked-label");
+    if (linkedLabelEl) {
+      const isSubtask = !!(linked?.kind === "task" && linked?.subtaskId);
+      const isTask = linked?.kind === "task";
+      const label = !linked ? "Tracking for"
+        : isSubtask ? "Tracking subtask"
+        : isTask ? "Tracking task"
+        : "Tracking for";
+      linkedLabelEl.innerHTML = `<i class="fa-solid fa-link" aria-hidden="true"></i> ${label}`;
+    }
+    if (linkedEl) linkedEl.dataset.linkedKind = linked?.kind || "";
+    if (linkedEl) linkedEl.dataset.linkedSubtask = linked?.subtaskId ? "1" : "0";
 
     for (const [id, button] of presetButtons) {
       button.classList.toggle("active", state.presetId === id);
