@@ -56,7 +56,7 @@ export function normalizeSchedulerIntent(value) {
     const samples = Math.max(0, Math.floor(Number(value.learnedRatio.samples) || 0));
     const updatedAtRaw = Number(value.learnedRatio.updatedAt);
     const updatedAt = Number.isFinite(updatedAtRaw) && updatedAtRaw > 0 ? Math.floor(updatedAtRaw) : null;
-    if (samples > 0) learnedRatio = { focusMinutes, breakMinutes: breakMinutesLearned, samples, updatedAt };
+    if (focusMinutes > 0 && samples > 0) learnedRatio = { focusMinutes, breakMinutes: breakMinutesLearned, samples, updatedAt };
   }
 
   return {
@@ -765,4 +765,190 @@ export function separateFixedAndFlexible({ tasks = [], commitments = [], todayKe
     commitment
   }));
   return { fixedTasks, flexibleTasks, fixedCommitments, flexibleCommitmentOccurrences };
+}
+
+export function defaultWorkingWindow(nowMinutes = 0) {
+  const rounded = Math.ceil((Math.max(0, Math.floor(Number(nowMinutes) || 0))) / SCHEDULER_SNAP_MINUTES) * SCHEDULER_SNAP_MINUTES;
+  const start = Math.min(SCHEDULER_DAY_MINUTES - SCHEDULER_SNAP_MINUTES, Math.max(8 * 60, rounded));
+  const end = 22 * 60;
+  return { startMinutes: start, endMinutes: Math.max(start + SCHEDULER_SNAP_MINUTES, end) };
+}
+
+export function recommendPomodoroRatio({ effortLevel = "", estimateMinutes = 0 } = {}) {
+  const effort = String(effortLevel || "").trim().toLowerCase();
+  if (effort === "low" || effort === "easy" || effort === "light") return { focusMinutes: 25, breakMinutes: 5, label: "25/5" };
+  if (effort === "high" || effort === "hard" || effort === "heavy") return { focusMinutes: 40, breakMinutes: 10, label: "40/10" };
+  const est = Math.floor(Number(estimateMinutes) || 0);
+  if (est > 0 && est <= 30) return { focusMinutes: 25, breakMinutes: 5, label: "25/5" };
+  if (est >= 120) return { focusMinutes: 40, breakMinutes: 10, label: "40/10" };
+  return { focusMinutes: 30, breakMinutes: 5, label: "30/5" };
+}
+
+export function nextPomodoroPrompt({ intent = null, effortLevel = "", estimateMinutes = 0 } = {}) {
+  const normalized = normalizeSchedulerIntent(intent) || {};
+  const recommended = recommendPomodoroRatio({ effortLevel, estimateMinutes });
+  const learnedFocus = Number(normalized.learnedRatio?.focusMinutes);
+  const learnedBreak = Number(normalized.learnedRatio?.breakMinutes);
+  const hasLearned = Number.isFinite(learnedFocus) && learnedFocus > 0 && Number.isFinite(learnedBreak) && learnedBreak >= 0;
+  if (hasLearned) {
+    return {
+      mode: "reuse",
+      recommended,
+      suggested: { focusMinutes: Math.floor(learnedFocus), breakMinutes: Math.floor(learnedBreak), label: `${Math.floor(learnedFocus)}/${Math.floor(learnedBreak)}` },
+      learned: true
+    };
+  }
+  return { mode: "confirm", recommended, suggested: recommended, learned: false };
+}
+
+export function collectOccupiedIntervals({ blocks = [], anchors = [], dateKey = toDateKey() } = {}) {
+  const key = normalizeSchedulerDateKey(dateKey) || toDateKey();
+  const out = [];
+  for (const block of Array.isArray(blocks) ? blocks : []) {
+    if (!block) continue;
+    const bDate = normalizeSchedulerDateKey(block.dateKey);
+    if (bDate && bDate !== key) continue;
+    const start = minutesFromTime(block.startTime);
+    const duration = Math.max(0, Math.floor(Number(block.durationMinutes) || 0));
+    const end = start + duration;
+    if (Number.isFinite(start) && end > start) out.push({ start, end });
+  }
+  for (const anchor of Array.isArray(anchors) ? anchors : []) {
+    if (!anchor) continue;
+    const start = Number(anchor.startMinutes);
+    const end = Number(anchor.endMinutes);
+    if (Number.isFinite(start) && Number.isFinite(end) && end > start) out.push({ start, end });
+  }
+  out.sort((a, b) => a.start - b.start || a.end - b.end);
+  // merge
+  const merged = [];
+  for (const item of out) {
+    const last = merged[merged.length - 1];
+    if (!last || item.start > last.end) merged.push({ ...item });
+    else last.end = Math.max(last.end, item.end);
+  }
+  return merged;
+}
+
+export function findFreeGaps({ blocks = [], anchors = [], dateKey = toDateKey(), windowStartMinutes = 0, windowEndMinutes = SCHEDULER_DAY_MINUTES } = {}) {
+  const startWindow = Math.max(0, Math.min(SCHEDULER_DAY_MINUTES, Math.floor(Number(windowStartMinutes) || 0)));
+  const endWindow = Math.max(startWindow, Math.min(SCHEDULER_DAY_MINUTES, Math.floor(Number(windowEndMinutes) || 0)));
+  const occupied = collectOccupiedIntervals({ blocks, anchors, dateKey });
+  const gaps = [];
+  let cursor = startWindow;
+  for (const item of occupied) {
+    if (item.end <= startWindow) continue;
+    if (item.start >= endWindow) break;
+    const s = Math.max(startWindow, item.start);
+    const e = Math.min(endWindow, item.end);
+    if (s > cursor) gaps.push({ startMinutes: cursor, endMinutes: s });
+    cursor = Math.max(cursor, e);
+    if (cursor >= endWindow) break;
+  }
+  if (cursor < endWindow) gaps.push({ startMinutes: cursor, endMinutes: endWindow });
+  return gaps.filter((g) => g.endMinutes > g.startMinutes);
+}
+
+export function suggestFocusSlots({
+  blocks = [],
+  anchors = [],
+  dateKey = toDateKey(),
+  nowMinutes = 0,
+  windowStartMinutes,
+  windowEndMinutes,
+  sessionMinutes = SCHEDULER_DEFAULT_BLOCK_MINUTES,
+  breakMinutes = 0,
+  count = 1,
+  snap = SCHEDULER_SNAP_MINUTES
+} = {}) {
+  const key = normalizeSchedulerDateKey(dateKey) || toDateKey();
+  const win = defaultWorkingWindow(nowMinutes);
+  const ws = Number.isFinite(Number(windowStartMinutes)) ? Math.max(0, Math.min(SCHEDULER_DAY_MINUTES, Math.floor(Number(windowStartMinutes)))) : win.startMinutes;
+  const we = Number.isFinite(Number(windowEndMinutes)) ? Math.max(ws, Math.min(SCHEDULER_DAY_MINUTES, Math.floor(Number(windowEndMinutes)))) : win.endMinutes;
+  const focusDur = Math.max(SCHEDULER_MIN_BLOCK_MINUTES, Math.floor(Number(sessionMinutes) || SCHEDULER_DEFAULT_BLOCK_MINUTES));
+  const breakDur = Math.max(0, Math.floor(Number(breakMinutes) || 0));
+  const total = Math.max(0, Math.floor(Number(count) || 0));
+  const step = Math.max(5, Math.floor(Number(snap) || SCHEDULER_SNAP_MINUTES));
+  const occupied = collectOccupiedIntervals({ blocks, anchors, dateKey: key });
+  const slots = [];
+  let cursor = Math.ceil(ws / step) * step;
+  while (slots.length < total && cursor + focusDur <= we) {
+    const end = cursor + focusDur;
+    const conflict = occupied.some((item) => cursor < item.end && item.start < end) || slots.some((s) => cursor < s.endMinutes && s.startMinutes < end);
+    if (!conflict) {
+      slots.push({ startMinutes: cursor, endMinutes: end, startTime: timeFromMinutes(cursor), endTime: timeFromMinutes(end), durationMinutes: focusDur, kind: "focus", dateKey: key });
+      cursor = end + (breakDur > 0 ? breakDur : 0);
+      cursor = Math.ceil(cursor / step) * step;
+      // but don't leave huge gaps? no, keep cursor moving forward; gaps handled by conflict checks
+      continue;
+    }
+    // advance to next feasible point
+    const blockers = [...occupied, ...slots.map(s => ({start:s.startMinutes,end:s.endMinutes}))].filter((item) => cursor < item.end && item.start < (cursor + focusDur));
+    const next = blockers.length ? Math.max(...blockers.map((b) => b.end)) : (cursor + step);
+    cursor = Math.max(cursor + step, Math.ceil(next / step) * step);
+  }
+  return { slots, remaining: Math.max(0, total - slots.length), windowStartMinutes: ws, windowEndMinutes: we };
+}
+
+export function buildStretchPlan({
+  block = null,
+  blocks = [],
+  anchors = [],
+  dateKey = toDateKey(),
+  totalMinutes = 0,
+  sessionMinutes = SCHEDULER_DEFAULT_BLOCK_MINUTES,
+  breakMinutes = 0,
+  snap = SCHEDULER_SNAP_MINUTES
+} = {}) {
+  const key = normalizeSchedulerDateKey(dateKey) || normalizeSchedulerBlock(block)?.dateKey || toDateKey();
+  const base = normalizeSchedulerBlock(block);
+  if (!base) return { blocksToAdd: [], breaksToAdd: [], remainingMinutes: Math.max(0, Math.floor(Number(totalMinutes) || 0)), conflict: true };
+  const focusDur = Math.max(SCHEDULER_MIN_BLOCK_MINUTES, Math.floor(Number(sessionMinutes) || SCHEDULER_DEFAULT_BLOCK_MINUTES));
+  const breakDur = Math.max(0, Math.floor(Number(breakMinutes) || 0));
+  const targetTotal = Math.max(focusDur, Math.floor(Number(totalMinutes) || 0));
+  const existing = Math.max(0, Math.floor(Number(base.durationMinutes) || 0));
+  const extraNeeded = Math.max(0, targetTotal - existing);
+  if (extraNeeded <= 0) return { blocksToAdd: [], breaksToAdd: [], remainingMinutes: 0, conflict: false };
+  const occupied = collectOccupiedIntervals({ blocks: (Array.isArray(blocks) ? blocks : []).filter((b) => b && b.id !== base.id), anchors, dateKey: key });
+  const blocksToAdd = [];
+  const breaksToAdd = [];
+  let remaining = extraNeeded;
+  let cursor = minutesFromTime(base.startTime) + existing;
+  const step = Math.max(5, Math.floor(Number(snap) || SCHEDULER_SNAP_MINUTES));
+  const endWindow = SCHEDULER_DAY_MINUTES;
+  // optionally insert a break before next focus segment
+  while (remaining > 0 && cursor < endWindow) {
+    let nextStart = cursor;
+    if (breakDur > 0) {
+      const breakEnd = nextStart + breakDur;
+      const breakConflict = occupied.some((item) => nextStart < item.end && item.start < breakEnd) || blocksToAdd.concat(breaksToAdd).some((s) => nextStart < (minutesFromTime(s.startTime) + s.durationMinutes) && minutesFromTime(s.startTime) < breakEnd);
+      if (breakConflict) {
+        const blockers = [...occupied, ...blocksToAdd.map(s=>({start:minutesFromTime(s.startTime),end:minutesFromTime(s.startTime)+s.durationMinutes})), ...breaksToAdd.map(s=>({start:minutesFromTime(s.startTime),end:minutesFromTime(s.startTime)+s.durationMinutes}))].filter((item) => nextStart < item.end && item.start < breakEnd);
+        const next = blockers.length ? Math.max(...blockers.map((b) => b.end)) : (nextStart + step);
+        cursor = Math.max(nextStart + step, Math.ceil(next / step) * step);
+        continue;
+      }
+      // place break
+      breaksToAdd.push({ startTime: timeFromMinutes(nextStart), durationMinutes: breakDur, kind: "break", dateKey: key });
+      nextStart = breakEnd;
+    }
+    const dur = Math.min(focusDur, remaining);
+    const end = nextStart + dur;
+    if (end > endWindow) { remaining = remaining; break; }
+    const conflict = occupied.some((item) => nextStart < item.end && item.start < end) || blocksToAdd.concat(breaksToAdd).some((s) => nextStart < (minutesFromTime(s.startTime) + s.durationMinutes) && minutesFromTime(s.startTime) < end);
+    if (conflict) {
+      // rollback dangling break if we just added it
+      if (breakDur > 0 && breaksToAdd.length && minutesFromTime(breaksToAdd[breaksToAdd.length-1].startTime) === cursor) {
+        breaksToAdd.pop();
+      }
+      const blockers = [...occupied, ...blocksToAdd.map(s=>({start:minutesFromTime(s.startTime),end:minutesFromTime(s.startTime)+s.durationMinutes})), ...breaksToAdd.map(s=>({start:minutesFromTime(s.startTime),end:minutesFromTime(s.startTime)+s.durationMinutes}))].filter((item) => nextStart < item.end && item.start < end);
+      const next = blockers.length ? Math.max(...blockers.map((b) => b.end)) : (nextStart + step);
+      cursor = Math.max(cursor + step, Math.ceil(next / step) * step);
+      continue;
+    }
+    blocksToAdd.push({ startTime: timeFromMinutes(nextStart), durationMinutes: dur, kind: "focus", dateKey: key });
+    remaining -= dur;
+    cursor = end;
+  }
+  return { blocksToAdd, breaksToAdd, remainingMinutes: Math.max(0, remaining), conflict: remaining > 0 };
 }

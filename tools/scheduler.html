@@ -231,6 +231,8 @@
         <div class="scheduler-popover-actions" style="margin-top:8px;">
           <button type="button" class="scheduler-btn primary" id="schedulerAddSession">Add session</button>
           <button type="button" class="scheduler-btn" id="schedulerAddBreak">Add break</button>
+          <button type="button" class="scheduler-btn" id="schedulerSuggestTimes">Suggest times</button>
+          <button type="button" class="scheduler-btn" id="schedulerStretch">Stretch</button>
           <button type="button" class="scheduler-btn" id="schedulerLogSession">Log session</button>
           <button type="button" class="scheduler-btn" id="schedulerUndoLogSession">Undo log</button>
           <button type="button" class="scheduler-btn" id="schedulerPopoverDone">Mark block done</button>
@@ -244,6 +246,17 @@
           <button type="button" class="scheduler-btn" id="schedulerPopoverClose">Close</button>
         </div>
         <div id="schedulerPopoverNote" class="scheduler-popover-note"></div>
+        <div id="schedulerSuggestionPreview" style="display:none;margin-top:10px;border-top:1px solid rgba(var(--overlay-rgb),0.1);padding-top:10px;">
+          <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:6px;">
+            <strong style="font-size:0.84rem;">Suggested sessions</strong>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="scheduler-btn small primary" id="schedulerAcceptAllSuggestions">Accept all</button>
+              <button type="button" class="scheduler-btn small" id="schedulerDismissSuggestions">Dismiss</button>
+            </div>
+          </div>
+          <div id="schedulerSuggestionNote" class="scheduler-popover-note" style="margin-top:0;margin-bottom:6px;"></div>
+          <div id="schedulerSuggestionList" style="display:flex;flex-direction:column;gap:6px;"></div>
+        </div>
       </div>
     </div>
   </div>

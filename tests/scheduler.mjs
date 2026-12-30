@@ -30,6 +30,11 @@ import {
   upsertSchedulerLogEntry,
   removeSchedulerLogEntry,
   schedulerLogEntries,
+  suggestFocusSlots,
+  buildStretchPlan,
+  recommendPomodoroRatio,
+  nextPomodoroPrompt,
+  findFreeGaps,
   upsertSchedulerTimeEntry
 } from "../src/tools/schedulerModel.js";
 import { normalizeTimeEntry } from "../src/tools/tasksModel.js";
@@ -448,6 +453,73 @@ export function run() {
     const prog = sessionProgress(commitment, { dateKey: "2026-12-31" });
     assertEq(prog.doneSessions, 1);
     assertEq(prog.targetSessions, 2);
+  });
+
+  test("suggestFocusSlots finds gaps and respects anchors/blocks/breaks", () => {
+    const result = suggestFocusSlots({
+      dateKey: "2026-12-30",
+      nowMinutes: 8 * 60,
+      windowStartMinutes: 8 * 60,
+      windowEndMinutes: 12 * 60,
+      sessionMinutes: 30,
+      breakMinutes: 5,
+      count: 3,
+      blocks: [{ dateKey: "2026-12-30", startTime: "09:00", durationMinutes: 30, kind: "focus" }],
+      anchors: [{ startMinutes: 10 * 60, endMinutes: 10 * 60 + 30 }]
+    });
+    assertEq(result.slots.length, 3);
+    assertEq(result.remaining, 0);
+    assertEq(result.slots[0].startTime, "08:00");
+    // 08:30 + 5min break snaps to grid, 09:00 conflicts with existing block, so next free is 09:30
+    assertEq(result.slots[1].startTime, "09:30");
+    assertEq(result.slots[2].startTime, "10:30");
+    const occ = [...result.slots.map(s=>({start:s.startMinutes,end:s.endMinutes})), {start:9*60,end:9*60+30}, {start:10*60,end:10*60+30}];
+    for (let i=0;i<occ.length;i++) for (let j=i+1;j<occ.length;j++) assert(!(occ[i].start < occ[j].end && occ[j].start < occ[i].end));
+  });
+
+  test("suggestFocusSlots reports remaining when no space", () => {
+    const result = suggestFocusSlots({
+      dateKey: "2026-12-30",
+      nowMinutes: 8 * 60,
+      windowStartMinutes: 8 * 60,
+      windowEndMinutes: 9 * 60,
+      sessionMinutes: 30,
+      breakMinutes: 0,
+      count: 3,
+      blocks: [],
+      anchors: []
+    });
+    assertEq(result.slots.length, 2);
+    assertEq(result.remaining, 1);
+  });
+
+  test("buildStretchPlan creates additional focus blocks and breaks in free gap", () => {
+    const plan = buildStretchPlan({
+      block: { id: "b1", dateKey: "2026-12-30", startTime: "09:00", durationMinutes: 30, kind: "focus", done: false },
+      blocks: [{ id: "b1", dateKey: "2026-12-30", startTime: "09:00", durationMinutes: 30, kind: "focus", done: false }],
+      anchors: [],
+      dateKey: "2026-12-30",
+      totalMinutes: 90,
+      sessionMinutes: 30,
+      breakMinutes: 5
+    });
+    assertEq(plan.remainingMinutes, 0);
+    assertEq(plan.conflict, false);
+    assertEq(plan.blocksToAdd.length, 2);
+    assertEq(plan.breaksToAdd.length, 2);
+    assertEq(plan.blocksToAdd[0].startTime, "09:35");
+  });
+
+  test("recommendPomodoroRatio and nextPomodoroPrompt state transitions", () => {
+    assertEq(recommendPomodoroRatio({ effortLevel: "low" }).label, "25/5");
+    assertEq(recommendPomodoroRatio({ effortLevel: "high" }).label, "40/10");
+    assertEq(recommendPomodoroRatio({ effortLevel: "medium" }).label, "30/5");
+    const first = nextPomodoroPrompt({ intent: null, effortLevel: "high" });
+    assertEq(first.mode, "confirm");
+    assertEq(first.suggested.label, "40/10");
+    const learned = nextPomodoroPrompt({ intent: { learnedRatio: { focusMinutes: 30, breakMinutes: 5, samples: 1 } }, effortLevel: "high" });
+    assertEq(learned.mode, "reuse");
+    assertEq(learned.suggested.label, "30/5");
   });
 
   test("two rapid identical log actions dedupe by deterministic logId and undo removes only that entry", () => {

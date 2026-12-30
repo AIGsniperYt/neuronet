@@ -1,6 +1,7 @@
 import { toDateKey, formatEstimateMinutes } from "./tasksModel.js";
 import { buildTaskMaintenanceEvent } from "./topicMaintenance.js";
 import { occurrenceStatus, completeOccurrence, undoOccurrence } from "./commitmentsModel.js";
+import { pushSystemMessage } from "../systemMessages.js";
 import {
   SCHEDULER_MIN_BLOCK_MINUTES,
   SCHEDULER_SNAP_MINUTES,
@@ -30,7 +31,13 @@ import {
   upsertSchedulerTimeEntry,
   upsertSchedulerLogEntry,
   removeSchedulerLogEntry,
-  schedulerLogEntries
+  schedulerLogEntries,
+  defaultWorkingWindow,
+  suggestFocusSlots,
+  buildStretchPlan,
+  recommendPomodoroRatio,
+  nextPomodoroPrompt,
+  collectOccupiedIntervals
 } from "./schedulerModel.js";
 import {
   loadObjectives,
@@ -153,6 +160,14 @@ export async function initSchedulerTool(deps, context = {}) {
     popoverAddBreak: $("schedulerAddBreak"),
     popoverLogSession: $("schedulerLogSession"),
     popoverUndoLogSession: $("schedulerUndoLogSession"),
+    popoverSuggestTimes: $("schedulerSuggestTimes"),
+    popoverStretch: $("schedulerStretch"),
+    suggestionPreview: $("schedulerSuggestionPreview"),
+    suggestionList: $("schedulerSuggestionList"),
+    suggestionNote: $("schedulerSuggestionNote"),
+    acceptAllSuggestions: $("schedulerAcceptAllSuggestions"),
+    dismissSuggestions: $("schedulerDismissSuggestions"),
+    popoverUndoLogSession: $("schedulerUndoLogSession"),
     popoverRemoveBlock: $("schedulerPopoverRemoveBlock"),
     popoverRemoveToday: $("schedulerPopoverRemoveToday"),
     popoverClose: $("schedulerPopoverClose"),
@@ -179,7 +194,8 @@ export async function initSchedulerTool(deps, context = {}) {
     dragTaskId: "",
     dragBlockId: "",
     timelineScrolled: false,
-    timelineGeometry: null
+    timelineGeometry: null,
+    suggestionPreview: null
   };
 
   function setStatus(message, isError = false) {
@@ -895,6 +911,11 @@ export async function initSchedulerTool(deps, context = {}) {
     if (btn === el.popoverLogSession) { void logSessionFromInspector(); return; }
     if (btn === el.popoverUndoLogSession) { void undoLastLogFromInspector(); return; }
     if (btn === el.popoverCompleteToday) { void completeTodayForSelection(); return; }
+    if (btn === el.popoverSuggestTimes) { void suggestTimesForSelection(); return; }
+    if (btn === el.popoverStretch) { void stretchSelected(); return; }
+    if (btn === el.acceptAllSuggestions) { void acceptAllSuggestions(); return; }
+    if (btn === el.dismissSuggestions) { hideSuggestionPreview(); return; }
+    if (btn.dataset && btn.dataset.suggestAccept !== undefined) { void acceptSuggestedSlot(Number(btn.dataset.suggestAccept)); return; }
 
     if (btn === el.popoverRemoveBlock) { if (id) void removeBlock(id); return; }
     if (btn === el.popoverRemoveToday) {
@@ -1400,6 +1421,159 @@ export async function initSchedulerTool(deps, context = {}) {
     } catch {
       setStatus("Could not update occurrence.", true);
     }
+  }
+
+  function getSuggestionContext() {
+    const sel = getSelectedOwner();
+    if (!sel) return null;
+    const { ownerType, owner, occurrenceDateKey } = sel;
+    const dateKey = normalizeSchedulerDateKey(el.popoverDate?.value || "") || occurrenceDateKey || state.todayKey;
+    const sessionMinutes = Math.max(5, Math.floor(Number(el.sessionMinutes?.value) || effectiveSessionMinutes(owner) || 30));
+    const breakMinutes = Math.max(0, Math.floor(Number(el.breakMinutes?.value) || Number(owner?.schedulerIntent?.breakMinutes) || 0));
+    const target = Math.max(1, Math.floor(Number(owner?.schedulerIntent?.targetSessions) || 1));
+    const done = sessionProgress(owner, { dateKey }).doneSessions;
+    const remaining = Math.max(1, target - done);
+    return { ownerType, owner, dateKey, sessionMinutes, breakMinutes, remaining, target };
+  }
+
+  async function ensurePomodoroRatioForOwner(ownerType, owner) {
+    const prompt = nextPomodoroPrompt({ intent: owner?.schedulerIntent, effortLevel: owner?.effortLevel, estimateMinutes: owner?.estimateMinutes });
+    const title = String(owner?.title || "this item").trim() || "this item";
+    if (prompt.mode === "reuse") {
+      const ok = window.confirm(`Reuse ${prompt.suggested.label} for "${title}"?`);
+      if (ok) {
+        const intent = { ...(owner.schedulerIntent || {}), defaultSessionMinutes: prompt.suggested.focusMinutes, breakMinutes: prompt.suggested.breakMinutes, learnedRatio: { focusMinutes: prompt.suggested.focusMinutes, breakMinutes: prompt.suggested.breakMinutes, samples: Math.max(1, Number(owner?.schedulerIntent?.learnedRatio?.samples || 1)), updatedAt: Date.now() } };
+        const saved = await persistOwner(ownerType, { ...owner, schedulerIntent: intent });
+        pushSystemMessage({ text: `Using your saved ${prompt.suggested.label} rhythm for ${title}.`, dedupeKey: `scheduler-ratio-${saved.id}`, tone: "info", ttlMs: 9000 });
+        return { focusMinutes: prompt.suggested.focusMinutes, breakMinutes: prompt.suggested.breakMinutes, owner: saved };
+      }
+      return { focusMinutes: Math.max(5, Math.floor(Number(el.sessionMinutes?.value) || prompt.recommended.focusMinutes)), breakMinutes: Math.max(0, Math.floor(Number(el.breakMinutes?.value) || prompt.recommended.breakMinutes)), owner };
+    }
+    const ok = window.confirm(`Use ${prompt.recommended.label} focus/break rhythm for "${title}"?`);
+    if (ok) {
+      const intent = { ...(owner.schedulerIntent || {}), defaultSessionMinutes: prompt.recommended.focusMinutes, breakMinutes: prompt.recommended.breakMinutes, learnedRatio: { focusMinutes: prompt.recommended.focusMinutes, breakMinutes: prompt.recommended.breakMinutes, samples: 1, updatedAt: Date.now() } };
+      const saved = await persistOwner(ownerType, { ...owner, schedulerIntent: intent });
+      pushSystemMessage({ text: `Saved ${prompt.recommended.label} rhythm for ${title}. You can change it any time.`, dedupeKey: `scheduler-ratio-${saved.id}`, tone: "info", ttlMs: 9000 });
+      return { focusMinutes: prompt.recommended.focusMinutes, breakMinutes: prompt.recommended.breakMinutes, owner: saved };
+    }
+    return { focusMinutes: Math.max(5, Math.floor(Number(el.sessionMinutes?.value) || prompt.recommended.focusMinutes)), breakMinutes: Math.max(0, Math.floor(Number(el.breakMinutes?.value) || prompt.recommended.breakMinutes)), owner };
+  }
+
+  function hideSuggestionPreview() {
+    state.suggestionPreview = null;
+    if (el.suggestionPreview) el.suggestionPreview.style.display = "none";
+    if (el.suggestionList) el.suggestionList.innerHTML = "";
+    if (el.suggestionNote) el.suggestionNote.textContent = "";
+  }
+
+  function renderSuggestionPreview() {
+    const p = state.suggestionPreview;
+    if (!p || !el.suggestionPreview) { hideSuggestionPreview(); return; }
+    el.suggestionPreview.style.display = "";
+    if (el.suggestionNote) el.suggestionNote.textContent = p.note || "";
+    if (el.suggestionList) {
+      el.suggestionList.innerHTML = p.slots.map((s, idx) => `
+        <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 8px;border:1px solid rgba(var(--overlay-rgb),0.1);border-radius:8px;">
+          <span style="font-size:0.8rem;">${escapeHtml(s.startTime)}–${escapeHtml(s.endTime)} · ${escapeHtml(formatDuration(s.durationMinutes))}${s.kind==="break"?" · break":""}</span>
+          <button type="button" class="scheduler-btn small" data-suggest-accept="${idx}">Accept</button>
+        </div>`).join("") || `<div class="scheduler-popover-note">No suggestions.</div>`;
+    }
+  }
+
+  async function suggestTimesForSelection() {
+    const ctx = getSuggestionContext();
+    if (!ctx) { setStatus("Select a task or commitment first.", true); return; }
+    let { ownerType, owner, dateKey, sessionMinutes, breakMinutes, remaining } = ctx;
+    const ratio = await ensurePomodoroRatioForOwner(ownerType, owner);
+    owner = ratio.owner || owner;
+    sessionMinutes = ratio.focusMinutes || sessionMinutes;
+    breakMinutes = ratio.breakMinutes;
+    if (el.sessionMinutes) el.sessionMinutes.value = String(sessionMinutes);
+    if (el.breakMinutes) el.breakMinutes.value = String(breakMinutes);
+    const win = defaultWorkingWindow(nowMinutesLocal());
+    const blocks = [];
+    for (const t of state.tasks) for (const b of taskTodayBlocks(t, dateKey)) blocks.push(b);
+    for (const c of (state.commitments || [])) for (const b of taskTodayBlocks(c, dateKey)) blocks.push(b);
+    const anchors = buildSchedulerAnchors({ tasks: state.tasks, commitments: state.commitments, todayKey: dateKey });
+    const result = suggestFocusSlots({ blocks, anchors, dateKey, nowMinutes: nowMinutesLocal(), windowStartMinutes: win.startMinutes, windowEndMinutes: win.endMinutes, sessionMinutes, breakMinutes, count: remaining, snap: SCHEDULER_SNAP_MINUTES });
+    // Build preview list including breaks between suggested focus slots
+    const previewSlots = [];
+    for (let i = 0; i < result.slots.length; i++) {
+      const s = result.slots[i];
+      previewSlots.push({ ...s, kind: "focus" });
+      if (breakMinutes > 0 && i < result.slots.length - 1) {
+        const bStart = s.endMinutes;
+        const bEnd = bStart + breakMinutes;
+        if (bEnd <= result.windowEndMinutes) previewSlots.push({ dateKey, startMinutes: bStart, endMinutes: bEnd, startTime: minutesLabel(bStart), endTime: minutesLabel(bEnd), durationMinutes: breakMinutes, kind: "break" });
+      }
+    }
+    const noteParts = [`Window ${minutesLabel(result.windowStartMinutes)}–${minutesLabel(result.windowEndMinutes)}. ${result.slots.length} focus slot(s) suggested.`];
+    if (result.remaining > 0) noteParts.push(`${result.remaining} session(s) could not fit. No existing blocks were moved.`);
+    if (result.slots.length === 0) noteParts.push("No free space found in this window.");
+    state.suggestionPreview = { ownerType, ownerId: owner.id, dateKey, slots: previewSlots, note: noteParts.join(" ") };
+    renderSuggestionPreview();
+  }
+
+  async function acceptSuggestedSlot(index) {
+    const p = state.suggestionPreview;
+    if (!p) return;
+    const slot = p.slots[index];
+    if (!slot) return;
+    await addBlockForOwner({ ownerType: p.ownerType, ownerId: p.ownerId, dateKey: p.dateKey, startMinutes: slot.startMinutes, durationMinutes: slot.durationMinutes, kind: slot.kind || "focus" });
+    // remove accepted slot from preview
+    const cur = state.suggestionPreview;
+    if (cur && cur.ownerId === p.ownerId) {
+      cur.slots = cur.slots.filter((_, i) => i !== index);
+      if (!cur.slots.length) hideSuggestionPreview(); else renderSuggestionPreview();
+    }
+  }
+
+  async function acceptAllSuggestions() {
+    const p = state.suggestionPreview;
+    if (!p) return;
+    const slots = p.slots.slice();
+    hideSuggestionPreview();
+    for (const slot of slots) {
+      await addBlockForOwner({ ownerType: p.ownerType, ownerId: p.ownerId, dateKey: p.dateKey, startMinutes: slot.startMinutes, durationMinutes: slot.durationMinutes, kind: slot.kind || "focus" });
+    }
+  }
+
+  async function stretchSelected() {
+    const sel = getSelectedOwner();
+    if (!sel) { setStatus("Select a task or commitment first.", true); return; }
+    const { ownerType, owner, block, occurrenceDateKey } = sel;
+    let baseBlock = block;
+    if (!baseBlock) {
+      // use last today block if any
+      const day = normalizeSchedulerDateKey(el.popoverDate?.value || "") || occurrenceDateKey || state.todayKey;
+      const blocks = taskTodayBlocks(owner, day).filter((b) => b.kind !== "break");
+      baseBlock = blocks[blocks.length - 1] || null;
+    }
+    if (!baseBlock) { setStatus("Select a focus block to stretch, or add a session first.", true); return; }
+    const totalStr = window.prompt("Total minutes for this focus (e.g. 90):", String(Math.max((baseBlock.durationMinutes || 30) * 3, 90)));
+    if (totalStr == null) return;
+    const totalMinutes = Math.max(5, Math.floor(Number(totalStr) || 0));
+    const ratio = await ensurePomodoroRatioForOwner(ownerType, owner);
+    const useOwner = ratio.owner || owner;
+    const sessionMinutes = ratio.focusMinutes || effectiveSessionMinutes(useOwner);
+    const breakMinutes = ratio.breakMinutes;
+    const dateKey = baseBlock.dateKey || state.todayKey;
+    const dayBlocks = [];
+    for (const t of state.tasks) for (const b of taskTodayBlocks(t, dateKey)) dayBlocks.push(b);
+    for (const c of (state.commitments || [])) for (const b of taskTodayBlocks(c, dateKey)) dayBlocks.push(b);
+    const anchors = buildSchedulerAnchors({ tasks: state.tasks, commitments: state.commitments, todayKey: dateKey });
+    const plan = buildStretchPlan({ block: baseBlock, blocks: dayBlocks, anchors, dateKey, totalMinutes, sessionMinutes, breakMinutes, snap: SCHEDULER_SNAP_MINUTES });
+    if (!plan.blocksToAdd.length && !plan.breaksToAdd.length) { setStatus("Nothing to add. The selected block already meets that total.", true); return; }
+    // preview
+    const previewSlots = [];
+    // interleave by start time
+    const all = [...plan.breaksToAdd.map((b) => ({ ...b, kind: "break" })), ...plan.blocksToAdd.map((b) => ({ ...b, kind: "focus" }))];
+    all.sort((a,b)=>minutesFromTime(a.startTime)-minutesFromTime(b.startTime));
+    for (const b of all) previewSlots.push({ dateKey, startMinutes: minutesFromTime(b.startTime), endMinutes: minutesFromTime(b.startTime) + b.durationMinutes, startTime: b.startTime, endTime: minutesLabel(minutesFromTime(b.startTime)+b.durationMinutes), durationMinutes: b.durationMinutes, kind: b.kind });
+    const note = plan.conflict ? `Some sessions did not fit (${plan.remainingMinutes} min remaining). No existing blocks were moved.` : `Stretch plan: ${plan.blocksToAdd.length} focus block(s)${plan.breaksToAdd.length ? ` and ${plan.breaksToAdd.length} break(s)` : ""}.`;
+    state.suggestionPreview = { ownerType, ownerId: useOwner.id, dateKey, slots: previewSlots, note };
+    renderSuggestionPreview();
+    if (plan.conflict) setStatus("Stretch plan has conflicts/remaining time. Review preview.", true);
   }
 
   // Events
