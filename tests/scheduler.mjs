@@ -35,6 +35,8 @@ import {
   recommendPomodoroRatio,
   nextPomodoroPrompt,
   findFreeGaps,
+  getTimeBand,
+  inferHabitTimeBands,
   upsertSchedulerTimeEntry
 } from "../src/tools/schedulerModel.js";
 import { normalizeTimeEntry } from "../src/tools/tasksModel.js";
@@ -520,6 +522,34 @@ export function run() {
     const learned = nextPomodoroPrompt({ intent: { learnedRatio: { focusMinutes: 30, breakMinutes: 5, samples: 1 } }, effortLevel: "high" });
     assertEq(learned.mode, "reuse");
     assertEq(learned.suggested.label, "30/5");
+  });
+
+  test("inferHabitTimeBands finds strong single band after evidence threshold", () => {
+    const out = inferHabitTimeBands([
+      { minutes: 9*60, at: 5 },
+      { minutes: 10*60, at: 4 },
+      { minutes: 8*60+30, at: 3 },
+      { minutes: 11*60, at: 2 },
+    ], { minObservations: 3 });
+    assertEq(out.band, "morning");
+    assertEq(out.confident, true);
+  });
+
+  test("inferHabitTimeBands returns two options for bimodal habits and no claim when weak", () => {
+    const bimodal = inferHabitTimeBands([
+      { minutes: 15*60, at: 6 }, // afternoon
+      { minutes: 16*60, at: 5 },
+      { minutes: 19*60, at: 4 }, // evening
+      { minutes: 20*60, at: 3 },
+      { minutes: 18*60, at: 2 },
+      { minutes: 14*60, at: 1 },
+    ], { minObservations: 3 });
+    assertEq(bimodal.band, null);
+    assertEq(bimodal.bands.includes("afternoon"), true);
+    assertEq(bimodal.bands.includes("evening"), true);
+    const weak = inferHabitTimeBands([{minutes:9*60, at:1},{minutes:15*60, at:2}], { minObservations: 3 });
+    assertEq(weak.confident, false);
+    assertEq(weak.band, null);
   });
 
   test("two rapid identical log actions dedupe by deterministic logId and undo removes only that entry", () => {

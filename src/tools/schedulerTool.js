@@ -1309,6 +1309,28 @@ export async function initSchedulerTool(deps, context = {}) {
     el.meta.textContent = `${placedCount} placed · ${todayUnassigned.length} staged · ${allTasks.length + todayUnassigned.length} open for triage`;
   }
 
+  function maybePushPrimaryInsight() {
+    const primary = (state.objectives || []).find(o => o && o.tier === "primary");
+    if (!primary) return;
+    const primaryIds = new Set((state.objectives||[]).filter(o=>o && o.tier==="primary").map(o=>o.id));
+    let primaryPlanned = 0, primaryDone = 0, secondaryPlanned = 0, secondaryDone = 0;
+    for (const task of (state.tasks||[])) {
+      if (!task || task.done) continue;
+      const focusToday = (task.schedulerBlocks||[]).filter(b=>b && b.kind!=="break" && b.dateKey===state.todayKey);
+      if (!focusToday.length) continue;
+      const isPrimary = primaryIds.has(String(task.objectiveId||""));
+      if (isPrimary) { primaryPlanned += focusToday.length; primaryDone += focusToday.filter(b=>b.done).length; }
+      else { secondaryPlanned += focusToday.length; secondaryDone += focusToday.filter(b=>b.done).length; }
+    }
+    if (primaryPlanned === 0 && secondaryPlanned > 0) {
+      pushSystemMessage({ text: `Primary objective "${primary.name}" has no focus blocks planned today.`, dedupeKey: `sched-primary-none-${state.todayKey}-${primary.id}`, tone: "info", ttlMs: 9000 });
+      return;
+    }
+    if (primaryPlanned > 0 && secondaryDone > primaryDone && secondaryPlanned > 0) {
+      pushSystemMessage({ text: `Today: ${primaryDone}/${primaryPlanned} primary focus sessions done, ${secondaryDone}/${secondaryPlanned} on other objectives.`, dedupeKey: `sched-primary-balance-${state.todayKey}`, tone: "info", ttlMs: 9000 });
+    }
+  }
+
   function render() {
     if (!el.root?.isConnected) return;
     renderObjectives();
@@ -1330,6 +1352,7 @@ export async function initSchedulerTool(deps, context = {}) {
     if (el.popoverDone) el.popoverDone.style.display = "";
     if (el.popoverCompleteTask) el.popoverCompleteTask.style.display = "";
     if (el.popoverAddAnother) el.popoverAddAnother.style.display = "";
+    if (state.view === "home") maybePushPrimaryInsight();
     syncPopoverIfOpen();
   }
 

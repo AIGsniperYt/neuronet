@@ -952,3 +952,41 @@ export function buildStretchPlan({
   }
   return { blocksToAdd, breaksToAdd, remainingMinutes: Math.max(0, remaining), conflict: remaining > 0 };
 }
+
+export function getTimeBand(minutes) {
+  const m = Math.max(0, Math.min(1439, Math.floor(Number(minutes) || 0)));
+  if (m < 12 * 60) return "morning";
+  if (m < 17 * 60) return "afternoon";
+  if (m < 21 * 60) return "evening";
+  return "night";
+}
+
+export function inferHabitTimeBands(observations = [], { minObservations = 3, recentLimit = 20 } = {}) {
+  const items = (Array.isArray(observations) ? observations : [])
+    .map((o) => {
+      const minutes = Number(o?.minutes);
+      const at = Number(o?.at || o?.timestamp || 0);
+      if (!Number.isFinite(minutes)) return null;
+      return { minutes: Math.max(0, Math.min(1439, Math.floor(minutes))), at: Number.isFinite(at) ? at : 0, band: getTimeBand(minutes) };
+    })
+    .filter(Boolean)
+    .sort((a, b) => (b.at - a.at) || (a.minutes - b.minutes))
+    .slice(0, Math.max(1, Math.floor(Number(recentLimit) || 20)));
+  const counts = { morning: 0, afternoon: 0, evening: 0, night: 0 };
+  for (const item of items) counts[item.band] = (counts[item.band] || 0) + 1;
+  const total = items.length;
+  const ranked = Object.entries(counts).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  if (total < minObservations || ranked.length === 0) {
+    return { band: null, bands: [], total, confident: false, inconsistent: total > 0, counts };
+  }
+  const top = ranked[0];
+  const second = ranked[1] || null;
+  const topRatio = top[1] / total;
+  if (top[1] >= minObservations && topRatio >= 0.6) {
+    return { band: top[0], bands: [top[0]], total, confident: true, inconsistent: false, counts };
+  }
+  if (second && top[1] >= minObservations && second[1] >= minObservations && (top[1] + second[1]) / total >= 0.75) {
+    return { band: null, bands: [top[0], second[0]], total, confident: true, inconsistent: false, counts };
+  }
+  return { band: null, bands: [], total, confident: false, inconsistent: true, counts };
+}
