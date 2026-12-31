@@ -40,7 +40,10 @@ import {
   collectOccupiedIntervals,
   getTimeBand,
   inferHabitTimeBands,
-  applyLearnedRatioOverride
+  applyLearnedRatioOverride,
+  primaryObjectiveImbalance,
+  summarizeRecentFocusByObjective,
+  sessionLengthCompletionPattern
 } from "./schedulerModel.js";
 import {
   loadObjectives,
@@ -270,6 +273,8 @@ export async function initSchedulerTool(deps, context = {}) {
     if (state.selectedBlockId && !findBlockById(state.selectedBlockId)) state.selectedBlockId = "";
     if (state.placementTaskId && !taskById(state.placementTaskId)) state.placementTaskId = "";
     if (rerender) render();
+    // Deterministic insight trigger (not inside render): once per day/key, suppressed after first show.
+    maybePushPrimaryInsight();
   }
 
   function taskMetaText(task) {
@@ -924,6 +929,7 @@ export async function initSchedulerTool(deps, context = {}) {
     if (btn === el.popoverStretch) { void stretchSelected(); return; }
     if (btn === el.acceptAllSuggestions) { void acceptAllSuggestions(); return; }
     if (btn === el.dismissSuggestions) { hideSuggestionPreview(); return; }
+    if (btn.dataset && btn.dataset.suggestBand) { void suggestTimesForSelection({ bandOverride: String(btn.dataset.suggestBand) }); return; }
     if (btn.dataset && btn.dataset.suggestAccept !== undefined) { void acceptSuggestedSlot(Number(btn.dataset.suggestAccept)); return; }
 
     if (btn === el.popoverRemoveBlock) { if (id) void removeBlock(id); return; }
@@ -1314,32 +1320,111 @@ export async function initSchedulerTool(deps, context = {}) {
     el.meta.textContent = `${placedCount} placed · ${todayUnassigned.length} staged · ${allTasks.length + todayUnassigned.length} open for triage`;
   }
 
+  const INSIGHT_SUPPRESS_KEY = "neuronet:scheduler-insights:v1";
+
+  function readInsightSuppressions() {
+    try {
+      const raw = localStorage.getItem(INSIGHT_SUPPRESS_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+    } catch { return {}; }
+  }
+
+  function writeInsightSuppressions(map) {
+    try { localStorage.setItem(INSIGHT_SUPPRESS_KEY, JSON.stringify(map || {})); } catch {}
+  }
+
+  function insightWasShown(key) {
+    if (!key) return false;
+    const map = readInsightSuppressions();
+    return Boolean(map[key]);
+  }
+
+  function markInsightShown(key) {
+    if (!key) return;
+    const map = readInsightSuppressions();
+    map[key] = { at: Date.now(), day: state.todayKey };
+    // keep small
+    const keys = Object.keys(map);
+    if (keys.length > 40) {
+      keys.sort((a,b)=>Number(map[a]?.at||0)-Number(map[b]?.at||0));
+      for (const k of keys.slice(0, keys.length - 30)) delete map[k];
+    }
+    writeInsightSuppressions(map);
+  }
+
+  function daysAgoKey(days) {
+    const d = new Date();
+    d.setHours(12, 0, 0, 0);
+    d.setDate(d.getDate() - Math.max(0, Math.floor(days)));
+    const p = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  }
+
   function maybePushPrimaryInsight() {
-    if (state.insightPushedForDay === state.todayKey) return;
-    const primary = (state.objectives || []).find(o => o && o.tier === "primary");
-    if (!primary) return;
-    const primaryIds = new Set((state.objectives||[]).filter(o=>o && o.tier==="primary").map(o=>o.id));
-    let primaryPlanned = 0, primaryDone = 0, secondaryPlanned = 0, secondaryDone = 0;
-    for (const task of (state.tasks||[])) {
-      if (!task || task.done) continue;
-      const focusToday = (task.schedulerBlocks||[]).filter(b=>b && b.kind!=="break" && b.dateKey===state.todayKey);
-      if (!focusToday.length) continue;
-      const isPrimary = primaryIds.has(String(task.objectiveId||""));
-      if (isPrimary) { primaryPlanned += focusToday.length; primaryDone += focusToday.filter(b=>b.done).length; }
-      else { secondaryPlanned += focusToday.length; secondaryDone += focusToday.filter(b=>b.done).length; }
+    // Deterministic, once-per-day-per-insight-key, suppressed after first show (dismiss or timeout).
+    const candidates = [];
+    const result = primaryObjectiveImbalance({ tasks: state.tasks || [], commitments: state.commitments || [], objectives: state.objectives || [], dateKey: state.todayKey });
+    const primaryNames = (state.objectives || []).filter((o) => o && o.tier === "primary").map((o) => o.name).filter(Boolean);
+    const primaryLabel = primaryNames.length === 1 ? `"${primaryNames[0]}"` : (primaryNames.length > 1 ? "primary objectives" : "Primary objective");
+
+    if (result.primaryHasNoPlan) {
+      candidates.push({
+        dedupeKey: `sched-primary-none-${state.todayKey}`,
+        text: `${primaryLabel} has no focus blocks planned today.`,
+        action: { label: "Open Plan", onClick: () => { setView("plan"); render(); } }
+      });
+    } else if (result.otherAhead) {
+      candidates.push({
+        dedupeKey: `sched-primary-balance-${state.todayKey}`,
+        text: `Today: ${result.primaryDone}/${result.primaryPlanned} primary focus sessions done, ${result.otherDone}/${result.otherPlanned} on other objectives.`,
+        action: { label: "Open Plan", onClick: () => { setView("plan"); render(); } }
+      });
     }
-    let message = "";
-    let dedupeKey = "";
-    if (primaryPlanned === 0 && secondaryPlanned > 0) {
-      message = `Primary objective "${primary.name}" has no focus blocks planned today.`;
-      dedupeKey = `sched-primary-none-${state.todayKey}-${primary.id}`;
-    } else if (primaryPlanned > 0 && secondaryDone > primaryDone && secondaryPlanned > 0) {
-      message = `Today: ${primaryDone}/${primaryPlanned} primary focus sessions done, ${secondaryDone}/${secondaryPlanned} on other objectives.`;
-      dedupeKey = `sched-primary-balance-${state.todayKey}`;
+
+    // 7-day planned vs completed by objective (focus only, includes commitments)
+    const from = daysAgoKey(6);
+    const summary = summarizeRecentFocusByObjective({ tasks: state.tasks || [], commitments: state.commitments || [], objectives: state.objectives || [], fromDateKey: from, toDateKey: state.todayKey });
+    const withPlan = summary.filter((r) => r.plannedSessions > 0);
+    const totalPlanned = withPlan.reduce((s,r)=>s+r.plannedSessions,0);
+    const totalDone = withPlan.reduce((s,r)=>s+r.doneSessions,0);
+    if (totalPlanned >= 4) {
+      // find most behind objective
+      const behind = withPlan
+        .map((r) => ({ ...r, gap: r.plannedSessions - r.doneSessions, rate: r.plannedSessions ? r.doneSessions / r.plannedSessions : 1 }))
+        .sort((a,b)=> (b.gap - a.gap) || (a.rate - b.rate))[0];
+      if (behind && behind.gap >= 2 && behind.rate <= 0.5) {
+        candidates.push({
+          dedupeKey: `sched-7d-gap-${state.todayKey}-${behind.objectiveId || "none"}`,
+          text: `Last 7 days: ${behind.doneSessions}/${behind.plannedSessions} focus sessions completed for ${behind.objectiveName}.`,
+          action: { label: "Open Plan", onClick: () => { setView("plan"); render(); } }
+        });
+      } else if ((totalPlanned - totalDone) >= 3) {
+        candidates.push({
+          dedupeKey: `sched-7d-total-${state.todayKey}`,
+          text: `Last 7 days: ${totalDone}/${totalPlanned} planned focus sessions completed across objectives.`,
+          action: { label: "Open Plan", onClick: () => { setView("plan"); render(); } }
+        });
+      }
     }
-    if (!message) return;
-    state.insightPushedForDay = state.todayKey;
-    pushSystemMessage({ text: message, dedupeKey, tone: "info", ttlMs: 9000 });
+
+    // session-length completion pattern
+    const pattern = sessionLengthCompletionPattern({ tasks: state.tasks || [], commitments: state.commitments || [], minSamplesPerBucket: 3 });
+    if (pattern.confident && pattern.betterMinutes && pattern.worseMinutes) {
+      candidates.push({
+        dedupeKey: `sched-session-pattern-${state.todayKey}-${pattern.betterMinutes}-${pattern.worseMinutes}`,
+        text: `Recent pattern: ${pattern.betterMinutes}m sessions were completed more often than ${pattern.worseMinutes}m sessions.`,
+        action: { label: "Suggest times", onClick: () => { void suggestTimesForSelection(); } }
+      });
+    }
+
+    // one at a time: first not-yet-shown
+    for (const c of candidates) {
+      if (insightWasShown(c.dedupeKey)) continue;
+      markInsightShown(c.dedupeKey);
+      pushSystemMessage({ text: c.text, dedupeKey: c.dedupeKey, tone: "info", ttlMs: 12000, action: c.action });
+      return;
+    }
   }
 
   function render() {
@@ -1363,7 +1448,6 @@ export async function initSchedulerTool(deps, context = {}) {
     if (el.popoverDone) el.popoverDone.style.display = "";
     if (el.popoverCompleteTask) el.popoverCompleteTask.style.display = "";
     if (el.popoverAddAnother) el.popoverAddAnother.style.display = "";
-    if (state.view === "home") maybePushPrimaryInsight();
     syncPopoverIfOpen();
   }
 
@@ -1519,15 +1603,30 @@ export async function initSchedulerTool(deps, context = {}) {
     el.suggestionPreview.style.display = "";
     if (el.suggestionNote) el.suggestionNote.textContent = p.note || "";
     if (el.suggestionList) {
-      el.suggestionList.innerHTML = p.slots.map((s, idx) => `
+      const bandChoices = (Array.isArray(p.habitBands) && p.habitBands.length > 1)
+        ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px;">
+            ${p.habitBands.map((band) => `<button type="button" class="scheduler-btn small ${p.chosenBand===band?"primary":""}" data-suggest-band="${escapeHtml(band)}">${escapeHtml(band[0].toUpperCase()+band.slice(1))}</button>`).join("")}
+          </div>`
+        : "";
+      const slotsHtml = p.slots.map((s, idx) => `
         <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:6px 8px;border:1px solid rgba(var(--overlay-rgb),0.1);border-radius:8px;">
           <span style="font-size:0.8rem;">${escapeHtml(s.startTime)}–${escapeHtml(s.endTime)} · ${escapeHtml(formatDuration(s.durationMinutes))}${s.kind==="break"?" · break":""}</span>
           <button type="button" class="scheduler-btn small" data-suggest-accept="${idx}">Accept</button>
         </div>`).join("") || `<div class="scheduler-popover-note">No suggestions.</div>`;
+      el.suggestionList.innerHTML = bandChoices + slotsHtml;
     }
   }
 
-  async function suggestTimesForSelection() {
+  function bandWindow(band, baseWin) {
+    const starts = { morning: 8 * 60, afternoon: 12 * 60, evening: 17 * 60, night: 20 * 60 };
+    const ends = { morning: 12 * 60, afternoon: 17 * 60, evening: 21 * 60, night: 22 * 60 };
+    const start = Math.max(baseWin.startMinutes, starts[band] ?? baseWin.startMinutes);
+    const end = Math.min(baseWin.endMinutes, ends[band] ?? baseWin.endMinutes);
+    if (end - start < SCHEDULER_MIN_BLOCK_MINUTES) return baseWin;
+    return { startMinutes: start, endMinutes: end };
+  }
+
+  async function suggestTimesForSelection({ bandOverride = "" } = {}) {
     const ctx = getSuggestionContext();
     if (!ctx) { setStatus("Select a task or commitment first.", true); return; }
     let { ownerType, owner, dateKey, sessionMinutes, breakMinutes, remaining } = ctx;
@@ -1538,13 +1637,33 @@ export async function initSchedulerTool(deps, context = {}) {
     if (el.sessionMinutes) el.sessionMinutes.value = String(sessionMinutes);
     if (el.breakMinutes) el.breakMinutes.value = String(breakMinutes);
     const isToday = dateKey === todayKeyLocal();
-    const win = isToday ? defaultWorkingWindow(nowMinutesLocal()) : { startMinutes: 8 * 60, endMinutes: 22 * 60 };
+    const baseWin = isToday ? defaultWorkingWindow(nowMinutesLocal()) : { startMinutes: 8 * 60, endMinutes: 22 * 60 };
+    const today = todayKeyLocal();
+    const obs = normalizeSchedulerBlocks(owner.schedulerBlocks)
+      .filter((b)=>b && b.kind!=='break' && normalizeSchedulerDateKey(b.dateKey) && normalizeSchedulerDateKey(b.dateKey) <= today)
+      .map((b)=>({ minutes: minutesFromTime(b.startTime), at: Date.parse(String(b.dateKey||'')+'T00:00:00') || 0 }));
+    const habit = inferHabitTimeBands(obs, { minObservations: 3, recentLimit: 20 });
+    const bandStart = { morning: 9*60, afternoon: 13*60, evening: 18*60, night: 20*60 };
+    let chosenBand = "";
+    let habitNote = "";
+    let habitBands = [];
+    if (habit.confident && habit.band) {
+      chosenBand = String(bandOverride || habit.band);
+      habitNote = `Usual time: ${habit.band}.`;
+    } else if (habit.confident && habit.bands.length > 1) {
+      habitBands = habit.bands.slice(0, 2);
+      chosenBand = String(bandOverride || habitBands[0]);
+      habitNote = `Usual times: ${habitBands[0]} or ${habitBands[1]}. Pick one.`;
+    }
+    const win = chosenBand ? bandWindow(chosenBand, baseWin) : baseWin;
+    if (chosenBand && el.popoverStart && (!state.suggestionPreview || state.suggestionPreview.ownerId !== owner.id || bandOverride)) {
+      el.popoverStart.value = minutesLabel(Math.max(win.startMinutes, bandStart[chosenBand] ?? win.startMinutes));
+    }
     const blocks = [];
     for (const t of state.tasks) for (const b of taskTodayBlocks(t, dateKey)) blocks.push(b);
     for (const c of (state.commitments || [])) for (const b of taskTodayBlocks(c, dateKey)) blocks.push(b);
     const anchors = buildSchedulerAnchors({ tasks: state.tasks, commitments: state.commitments, todayKey: dateKey });
     const result = suggestFocusSlots({ blocks, anchors, dateKey, nowMinutes: nowMinutesLocal(), windowStartMinutes: win.startMinutes, windowEndMinutes: win.endMinutes, sessionMinutes, breakMinutes, count: remaining, snap: SCHEDULER_SNAP_MINUTES });
-    // Build preview list including breaks between suggested focus slots
     const previewSlots = [];
     for (let i = 0; i < result.slots.length; i++) {
       const s = result.slots[i];
@@ -1555,30 +1674,11 @@ export async function initSchedulerTool(deps, context = {}) {
         if (bEnd <= result.windowEndMinutes) previewSlots.push({ dateKey, startMinutes: bStart, endMinutes: bEnd, startTime: minutesLabel(bStart), endTime: minutesLabel(bEnd), durationMinutes: breakMinutes, kind: "break" });
       }
     }
-    // Habit hint from recent actual placement history (deterministic, evidence-threshold)
-    const today = todayKeyLocal();
-    const obs = normalizeSchedulerBlocks(owner.schedulerBlocks)
-      .filter((b)=>b && b.kind!=='break' && normalizeSchedulerDateKey(b.dateKey) && normalizeSchedulerDateKey(b.dateKey) <= today)
-      .map((b)=>({ minutes: minutesFromTime(b.startTime), at: Date.parse(String(b.dateKey||'')+'T00:00:00') || 0 }));
-    const habit = inferHabitTimeBands(obs, { minObservations: 3, recentLimit: 20 });
-    let habitNote = "";
-    const bandStart = { morning: 9*60, afternoon: 13*60, evening: 18*60, night: 20*60 };
-    if (habit.confident && habit.band) {
-      habitNote = `Usual time: ${habit.band}.`;
-      if (el.popoverStart && (!el.popoverStart.value || el.popoverStart.value === "09:00")) {
-        el.popoverStart.value = minutesLabel(bandStart[habit.band] ?? 9*60);
-      }
-    } else if (habit.confident && habit.bands.length > 1) {
-      habitNote = `Usual times: ${habit.bands[0]} or ${habit.bands[1]} (pick what fits).`;
-      if (el.popoverStart && (!el.popoverStart.value || el.popoverStart.value === "09:00")) {
-        el.popoverStart.value = minutesLabel(bandStart[habit.bands[0]] ?? 9*60);
-      }
-    }
     const noteParts = [`Window ${minutesLabel(result.windowStartMinutes)}–${minutesLabel(result.windowEndMinutes)}. ${result.slots.length} focus slot(s) suggested.`];
     if (habitNote) noteParts.push(habitNote);
     if (result.remaining > 0) noteParts.push(`${result.remaining} session(s) could not fit. No existing blocks were moved.`);
     if (result.slots.length === 0) noteParts.push("No free space found in this window.");
-    state.suggestionPreview = { ownerType, ownerId: owner.id, dateKey, slots: previewSlots, note: noteParts.join(" ") };
+    state.suggestionPreview = { ownerType, ownerId: owner.id, dateKey, slots: previewSlots, note: noteParts.join(" "), habitBands, chosenBand };
     renderSuggestionPreview();
   }
 

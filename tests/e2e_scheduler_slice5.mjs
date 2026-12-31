@@ -148,6 +148,64 @@ try {
   const msgSurvives = await page.evaluate(()=>{ const t = document.body.innerText || ""; return t.includes("rhythm") || t.includes("I'll use"); });
   ok("system message survives tool switch", msgSurvives);
 
+  // date-mismatch preview rejection
+  await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => { const req = indexedDB.open("neuronet"); req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
+    await new Promise((resolve, reject) => { const tx = db.transaction(["tasks"], "readwrite"); const ts=tx.objectStore("tasks");
+      ts.put({ id:"t3", title:"Date mismatch task", done:false, dueDate:"", createdAt:3, updatedAt:3, estimateMinutes:30, timeEntries:[], schedulerBlocks:[], plannedDate:"", schedulerIntent:{ targetSessions:1, defaultSessionMinutes:30, breakMinutes:0 } });
+      tx.oncomplete=()=>resolve(); tx.onerror=()=>reject(tx.error);
+    }); db.close();
+  });
+  await page.goto(base+"index.html",{waitUntil:"networkidle2"});
+  await page.waitForSelector("#loadingOverlay",{hidden:true,timeout:20000}).catch(()=>{});
+  await delay(800);
+  await page.evaluate(async ()=>{ await window.__neuronetOpenTool("scheduler",{}); });
+  await page.waitForSelector("#schedulerTool",{visible:true,timeout:10000});
+  await delay(300);
+  await page.evaluate(()=>{ const btn=[...document.querySelectorAll('[data-action="select-home"]')].find(b=>b.dataset.homeId==='t3'); if(btn) btn.click(); });
+  await delay(100);
+  // ratio already learned? no, fresh task no learned ratio; but we are in same origin and localStorage may have ratio? no ratio stored globally. Need to accept confirm.
+  dialogAnswers.push({ accept: true }); // confirm ratio
+  await page.evaluate(()=>document.getElementById("schedulerSuggestTimes")?.click());
+  await delay(500);
+  const previewBeforeDateChange = await page.evaluate(()=>{ const el=document.getElementById("schedulerSuggestionPreview"); return !!el && getComputedStyle(el).display !== "none"; });
+  ok("date-mismatch: preview shown", previewBeforeDateChange);
+  const tomorrow2 = await page.evaluate(()=>{ const d=new Date(); d.setDate(d.getDate()+1); const p=n=>String(n).padStart(2,"0"); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`; });
+  await page.evaluate((tomorrow2)=>{ const d=document.getElementById("schedulerPopoverDate"); if(d){ d.value=tomorrow2; d.dispatchEvent(new Event('change',{bubbles:true})); } }, tomorrow2);
+  await delay(200);
+  const previewAfterDateChange = await page.evaluate(()=>{ const el=document.getElementById("schedulerSuggestionPreview"); return !el || getComputedStyle(el).display === "none"; });
+  ok("date-mismatch: preview cleared on date change", previewAfterDateChange);
+
+  // habit hint/bimodal option
+  await page.evaluate(async ({todayKey}) => {
+    const db = await new Promise((resolve, reject) => { const req = indexedDB.open("neuronet"); req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
+    const yesterday = (()=>{ const d=new Date(); d.setDate(d.getDate()-1); const p=n=>String(n).padStart(2,"0"); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`; })();
+    const twoDays = (()=>{ const d=new Date(); d.setDate(d.getDate()-2); const p=n=>String(n).padStart(2,"0"); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`; })();
+    const threeDays = (()=>{ const d=new Date(); d.setDate(d.getDate()-3); const p=n=>String(n).padStart(2,"0"); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`; })();
+    await new Promise((resolve, reject) => { const tx = db.transaction(["tasks"], "readwrite"); const ts=tx.objectStore("tasks");
+      ts.put({ id:"tHabit", title:"Habit task", done:false, dueDate:"", createdAt:1, updatedAt:1, estimateMinutes:30, timeEntries:[], schedulerBlocks:[
+        {id:"h1", dateKey:yesterday, startTime:"09:00", durationMinutes:30, done:true, completedAt:Date.now(), kind:"focus"},
+        {id:"h2", dateKey:twoDays, startTime:"09:30", durationMinutes:30, done:true, completedAt:Date.now(), kind:"focus"},
+        {id:"h3", dateKey:threeDays, startTime:"10:00", durationMinutes:30, done:true, completedAt:Date.now(), kind:"focus"}
+      ], plannedDate:"", schedulerIntent:{ targetSessions:1, defaultSessionMinutes:30, breakMinutes:0, learnedRatio:{focusMinutes:30,breakMinutes:0,samples:2,updatedAt:Date.now(),autoApply:true} } });
+      tx.oncomplete=()=>resolve(); tx.onerror=()=>reject(tx.error);
+    }); db.close();
+  }, {todayKey});
+  await page.goto(base+"index.html",{waitUntil:"networkidle2"});
+  await page.waitForSelector("#loadingOverlay",{hidden:true,timeout:20000}).catch(()=>{});
+  await delay(800);
+  await page.evaluate(async ()=>{ await window.__neuronetOpenTool("scheduler",{}); });
+  await page.waitForSelector("#schedulerTool",{visible:true,timeout:10000});
+  await delay(300);
+  await page.evaluate(()=>{ const btn=[...document.querySelectorAll('[data-action="select-home"]')].find(b=>b.dataset.homeId==='tHabit'); if(btn) btn.click(); });
+  await delay(100);
+  const dialogCountBeforeHabit = dialogCount;
+  await page.evaluate(()=>document.getElementById("schedulerSuggestTimes")?.click());
+  await delay(500);
+  ok("habit suggest uses auto ratio (no dialog)", dialogCount === dialogCountBeforeHabit);
+  const habitNote = await page.evaluate(()=>document.getElementById("schedulerSuggestionNote")?.textContent || "");
+  ok("habit hint shown", habitNote.toLowerCase().includes("usual time") || habitNote.toLowerCase().includes("morning"));
+
   // decline keeps asking
   await page.evaluate(async () => {
     const db = await new Promise((resolve, reject) => { const req = indexedDB.open("neuronet"); req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
