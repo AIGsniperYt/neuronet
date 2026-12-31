@@ -127,6 +127,8 @@ export async function initSchedulerTool(deps, context = {}) {
     title: $("schedulerTitle"),
     subtitle: $("schedulerSubtitle"),
     manageObjectives: $("schedulerManageObjectives"),
+    primaryPrompt: $("schedulerPrimaryPrompt"),
+    objectivesSection: $("schedulerObjectivesSection"),
     scaffoldSystemMessage: $("schedulerScaffoldSystemMessage"),
     viewHome: $("schedulerViewHome"),
     viewPlan: $("schedulerViewPlan"),
@@ -289,12 +291,16 @@ export async function initSchedulerTool(deps, context = {}) {
 
   function renderTaskCard(task, { showStageAction = false, showUnstageAction = false } = {}) {
     const selected = state.selectedTaskId === task.id;
-    const title = escapeHtml(task.title || "Untitled task");
+    const titleRaw = String(task.title || "Untitled task");
+    const title = escapeHtml(titleRaw);
     const meta = taskMetaText(task);
     const estimate = Math.max(SCHEDULER_MIN_BLOCK_MINUTES, defaultBlockDurationForTask(task));
     return `
-      <article class="scheduler-task-card ${selected ? "is-selected" : ""}" data-task-id="${escapeHtml(task.id)}" draggable="true" tabindex="0" aria-label="Task ${title}">
-        <div class="scheduler-task-title">${title}</div>
+      <article class="scheduler-task-card ${selected ? "is-selected" : ""}" data-task-id="${escapeHtml(task.id)}" draggable="true" tabindex="0" ${selected ? 'aria-current="true"' : ""} aria-label="Task ${title}">
+        <div class="scheduler-task-head">
+          <div class="scheduler-task-title" title="${escapeHtml(titleRaw)}">${title}</div>
+          ${selected ? `<span class="scheduler-selected-pill">Selected</span>` : ""}
+        </div>
         ${meta ? `<div class="scheduler-task-meta"><span>${escapeHtml(meta)}</span></div>` : ""}
         <div class="scheduler-task-actions">
           ${showStageAction ? `<button type="button" class="scheduler-btn primary" data-action="stage-task" data-task-id="${escapeHtml(task.id)}">Add to today</button>` : ""}
@@ -558,6 +564,17 @@ export async function initSchedulerTool(deps, context = {}) {
     }
 
     // Buttons
+    const logEntries = schedulerLogEntries(owner.timeEntries || [], { dateKey });
+    if (el.popoverUndoLogSession) {
+      el.popoverUndoLogSession.style.display = logEntries.length ? "" : "none";
+    }
+
+    const focusBlocksForDate = taskTodayBlocks(owner, dateKey).filter((b) => b.kind !== "break");
+    const hasStretchTarget = block ? block.kind !== "break" : focusBlocksForDate.length > 0;
+    if (el.popoverStretch) {
+      el.popoverStretch.style.display = hasStretchTarget ? "" : "none";
+    }
+
     if (el.popoverDone) {
       el.popoverDone.style.display = block ? "" : "none";
       if (block) el.popoverDone.textContent = block.done ? "Unmark block done" : "Mark block done";
@@ -1042,6 +1059,33 @@ export async function initSchedulerTool(deps, context = {}) {
     }
   }
 
+  function hasPrimaryObjective() {
+    return (state.objectives || []).some((o) => o && o.tier === "primary");
+  }
+
+  function renderSubtitle() {
+    const primary = hasPrimaryObjective();
+    if (el.subtitle) {
+      el.subtitle.textContent = state.view === "home"
+        ? `${state.todayKey} · ${primary ? primaryProgressSummary() : "No primary objective set."}`
+        : "Place focus blocks with care. The timeline is the deeper view.";
+    }
+    if (el.primaryPrompt) {
+      el.primaryPrompt.hidden = !(state.view === "home" && !primary);
+    }
+  }
+
+  function focusObjectives() {
+    if (state.view !== "home") {
+      setView("home");
+      render();
+    }
+    requestAnimationFrame(() => {
+      el.objectivesSection?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+      el.objectiveName?.focus?.();
+    });
+  }
+
   function setView(view) {
     hideSuggestionPreview();
     state.view = view === "plan" ? "plan" : "home";
@@ -1050,9 +1094,7 @@ export async function initSchedulerTool(deps, context = {}) {
     el.viewHome?.classList.toggle("active", state.view === "home");
     el.viewPlan?.classList.toggle("active", state.view === "plan");
     if (el.title) el.title.textContent = state.view === "home" ? "Today" : "Plan day";
-    if (el.subtitle) el.subtitle.textContent = state.view === "home"
-      ? `${state.todayKey} · Primary objectives first.`
-      : "Place focus blocks with care. The timeline is the deeper view.";
+    renderSubtitle();
     if (state.view === "plan") renderTimeline();
   }
 
@@ -1161,13 +1203,21 @@ export async function initSchedulerTool(deps, context = {}) {
     }
     el.homeList.innerHTML = groups.map((group) => {
       const isPrimary = group.objective?.tier === "primary";
-      const label = group.objective?.name || "Uncategorised";
+      const isFallback = !group.objective || group.objective.isFallback === true;
+      const label = isFallback ? "Other work" : (group.objective?.name || "Other work");
+      const tierPill = isFallback
+        ? ""
+        : `<span class="scheduler-pill ${isPrimary ? "primary" : ""}">${isPrimary ? "Primary" : "Secondary"}</span>`;
       const cards = group.items.map((item) => {
         if (item.kind === "commitment-occurrence") {
           const selected = state.selectedKind === "commitment-occurrence" && `${state.selectedCommitmentId}:${state.selectedOccurrenceDateKey}` === item.id;
+          const titleRaw = String(item.title || "Untitled commitment");
           return `
-            <article class="scheduler-task-card ${selected ? "is-selected" : ""}" data-home-id="${escapeHtml(item.id)}" data-home-kind="commitment-occurrence">
-              <div class="scheduler-task-title">${escapeHtml(item.title)}</div>
+            <article class="scheduler-task-card ${selected ? "is-selected" : ""}" data-home-id="${escapeHtml(item.id)}" data-home-kind="commitment-occurrence" ${selected ? 'aria-current="true"' : ""}>
+              <div class="scheduler-task-head">
+                <div class="scheduler-task-title" title="${escapeHtml(titleRaw)}">${escapeHtml(titleRaw)}</div>
+                ${selected ? `<span class="scheduler-selected-pill">Selected</span>` : ""}
+              </div>
               <div class="scheduler-task-meta"><span>Flexible commitment · due today</span></div>
               <div class="scheduler-task-actions">
                 <button type="button" class="scheduler-btn ${selected ? "primary" : ""}" data-action="select-home" data-home-id="${escapeHtml(item.id)}" data-home-kind="commitment-occurrence">${selected ? "Selected" : "Select"}</button>
@@ -1178,13 +1228,17 @@ export async function initSchedulerTool(deps, context = {}) {
         const selected = state.selectedTaskId === task.id;
         const prog = sessionProgress(task, { dateKey: state.todayKey });
         const progLabel = prog.hasTarget ? `${prog.doneSessions}/${prog.targetSessions} sessions${prog.remainingSessions > 0 ? ` · ${prog.remainingSessions} left` : ""}` : (task.estimateMinutes ? `${formatDuration(task.estimateMinutes)} estimate` : "No session target");
+        const titleRaw = String(task.title || "Untitled task");
         return `
-          <article class="scheduler-task-card ${selected ? "is-selected" : ""}" data-task-id="${escapeHtml(task.id)}">
-            <div class="scheduler-task-title">${escapeHtml(task.title || "Untitled task")}</div>
+          <article class="scheduler-task-card ${selected ? "is-selected" : ""}" data-task-id="${escapeHtml(task.id)}" ${selected ? 'aria-current="true"' : ""}>
+            <div class="scheduler-task-head">
+              <div class="scheduler-task-title" title="${escapeHtml(titleRaw)}">${escapeHtml(titleRaw)}</div>
+              ${selected ? `<span class="scheduler-selected-pill">Selected</span>` : ""}
+            </div>
             <div class="scheduler-task-meta">
               <span>${escapeHtml(progLabel)}</span>
               ${task.dueDate ? `<span>Due ${escapeHtml(task.dueDate)}</span>` : `<span>No due date</span>`}
-              ${item.placedToday ? `<span>Placed today</span>` : ``}
+              ${item.placedToday ? `<span>Scheduled today</span>` : ``}
             </div>
             <div class="scheduler-task-actions">
               <button type="button" class="scheduler-btn ${selected ? "primary" : ""}" data-action="select-home" data-home-id="${escapeHtml(task.id)}" data-home-kind="task">${selected ? "Selected" : "Select"}</button>
@@ -1194,7 +1248,7 @@ export async function initSchedulerTool(deps, context = {}) {
       }).join("");
       return `
         <div class="scheduler-group">
-          <div class="scheduler-group-title"><span>${escapeHtml(label)}</span><span class="scheduler-pill ${isPrimary ? "primary" : ""}">${isPrimary ? "Primary" : (group.objective?.isFallback ? "Fallback" : "Secondary")}</span></div>
+          <div class="scheduler-group-title"><span>${escapeHtml(label)}</span>${tierPill}</div>
           <div class="scheduler-task-list">${cards}</div>
         </div>`;
     }).join("");
@@ -1280,6 +1334,7 @@ export async function initSchedulerTool(deps, context = {}) {
       state.objectives = saveObjectives(updateObjective(id, { tier: obj.tier === "primary" ? "secondary" : "primary" }, objectives));
       renderObjectives();
       renderMeta();
+      renderSubtitle();
       return;
     }
     if (action === "rename") {
@@ -1298,6 +1353,7 @@ export async function initSchedulerTool(deps, context = {}) {
       await clearObjectiveAssignments(id);
       renderObjectives();
       renderMeta();
+      renderSubtitle();
       setStatus("Objective removed.");
     }
   }
@@ -1311,6 +1367,7 @@ export async function initSchedulerTool(deps, context = {}) {
     if (el.objectiveName) el.objectiveName.value = "";
     renderObjectives();
     renderMeta();
+    renderSubtitle();
     setStatus("Objective added.");
   }
 
@@ -1432,11 +1489,7 @@ export async function initSchedulerTool(deps, context = {}) {
     if (!el.root?.isConnected) return;
     renderObjectives();
     renderMeta();
-    if (el.subtitle) {
-      el.subtitle.textContent = state.view === "home"
-        ? `${state.todayKey} · ${primaryProgressSummary()}`
-        : "Place focus blocks with care. The timeline is the deeper view.";
-    }
+    renderSubtitle();
     if (el.title) el.title.textContent = state.view === "home" ? "Today" : "Plan day";
     if (el.homeView) el.homeView.style.display = state.view === "home" ? "" : "none";
     if (el.planView) el.planView.style.display = state.view === "plan" ? "flex" : "none";
@@ -1834,10 +1887,8 @@ export async function initSchedulerTool(deps, context = {}) {
       action
     });
   });
-  el.manageObjectives?.addEventListener("click", () => {
-    el.objectivesList?.scrollIntoView?.({ block: "nearest" });
-    el.objectiveName?.focus?.();
-  });
+  el.manageObjectives?.addEventListener("click", focusObjectives);
+  el.primaryPrompt?.addEventListener("click", focusObjectives);
   el.objectiveAdd?.addEventListener("click", addObjectiveFromInput);
   el.objectiveName?.addEventListener("keydown", (event) => {
     if (event.key === "Enter") { event.preventDefault(); addObjectiveFromInput(); }

@@ -4,6 +4,11 @@
     #schedulerHeader { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding:16px; background:var(--glass-surface); backdrop-filter:blur(var(--glass-blur)); border-bottom:1px solid var(--glass-border); }
     #schedulerHeader h1 { margin:0; color:var(--accent); font-size:1.5rem; font-weight:600; }
     #schedulerSubtitle { margin:4px 0 0; color:var(--text-muted); font-size:var(--text-sm,0.84rem); }
+    .scheduler-subtitle-row { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-top:4px; }
+    .scheduler-subtitle-row #schedulerSubtitle { margin:0; }
+    .scheduler-link-btn { border:0; background:transparent; padding:0; color:var(--accent); font:inherit; font-size:var(--text-sm,0.84rem); font-weight:600; cursor:pointer; text-decoration:underline; text-underline-offset:2px; }
+    .scheduler-link-btn:hover { color:var(--accent-light); }
+    .scheduler-link-btn:focus-visible { outline:2px solid rgba(var(--accent-rgb),0.7); outline-offset:2px; border-radius:4px; }
     .scheduler-meta { color:var(--text-muted); font-size:var(--text-sm,0.82rem); white-space:nowrap; padding-top:4px; }
     #schedulerStatus { min-height:1.2em; padding:0 16px 10px; color:var(--text-muted); font-size:var(--text-sm,0.84rem); background:var(--glass-surface); border-bottom:1px solid var(--glass-border); }
     #schedulerStatus.error { color:#d97777; }
@@ -14,7 +19,7 @@
     .scheduler-btn.active { border-color:rgba(var(--accent-rgb),0.55); background:rgba(var(--accent-rgb),0.14); color:var(--accent); }
     .scheduler-btn.small { padding:4px 8px; font-size:0.74rem; }
     .scheduler-btn:disabled { opacity:0.55; cursor:not-allowed; }
-    #schedulerHomeView, #schedulerPlanView { flex:1; min-height:0; overflow:auto; padding:14px 16px 0; }
+    #schedulerHomeView, #schedulerPlanView { flex:1; min-height:0; overflow:auto; padding:14px 16px 28px; scroll-padding-bottom:28px; }
     #schedulerPlanView { display:none; overflow:hidden; padding:14px 16px 0; flex-direction:column; }
     #schedulerPlanView.active { display:flex; }
     .scheduler-home-grid { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(280px,0.9fr); gap:14px; align-items:start; }
@@ -24,10 +29,13 @@
     .scheduler-section-note { margin:0 0 10px; color:var(--text-muted); font-size:0.78rem; line-height:1.4; }
     .scheduler-count { color:var(--text-muted); font-size:0.78rem; }
     .scheduler-task-list { display:flex; flex-direction:column; gap:8px; }
-    .scheduler-task-card { border:1px solid var(--glass-border); background:rgba(var(--overlay-rgb),0.02); border-radius:12px; padding:10px; display:flex; flex-direction:column; gap:8px; }
-    .scheduler-task-card.is-selected { border-color:rgba(var(--accent-rgb),0.6); box-shadow:0 0 0 1px rgba(var(--accent-rgb),0.25); }
+    .scheduler-task-card { position:relative; border:1px solid var(--glass-border); background:rgba(var(--overlay-rgb),0.02); border-radius:12px; padding:10px; display:flex; flex-direction:column; gap:8px; }
+    .scheduler-task-card.is-selected { border-color:rgba(var(--accent-rgb),0.68); background:linear-gradient(135deg, rgba(var(--accent-rgb),0.10), rgba(var(--accent-rgb),0.025)); box-shadow:0 0 0 1px rgba(var(--accent-rgb),0.32), 0 8px 18px rgba(0,0,0,0.10); padding-left:13px; }
+    .scheduler-task-card.is-selected::before { content:""; position:absolute; left:0; top:8px; bottom:8px; width:3px; border-radius:0 3px 3px 0; background:var(--accent); }
     .scheduler-task-card[draggable="true"] { cursor:grab; }
-    .scheduler-task-title { font-size:0.92rem; font-weight:600; line-height:1.3; word-break:break-word; }
+    .scheduler-task-head { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; }
+    .scheduler-task-title { font-size:0.92rem; font-weight:600; line-height:1.3; overflow-wrap:anywhere; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-clamp:2; overflow:hidden; }
+    .scheduler-selected-pill { flex-shrink:0; display:inline-flex; align-items:center; padding:2px 7px; border-radius:999px; border:1px solid rgba(var(--accent-rgb),0.4); background:rgba(var(--accent-rgb),0.12); color:var(--accent); font-size:0.66rem; font-weight:700; letter-spacing:0.04em; text-transform:uppercase; line-height:1.5; }
     .scheduler-task-meta { display:flex; flex-wrap:wrap; gap:6px 10px; color:var(--text-muted); font-size:0.76rem; }
     .scheduler-task-actions { display:flex; flex-wrap:wrap; gap:6px; }
     .scheduler-empty { padding:12px; border:1px dashed rgba(var(--overlay-rgb),0.16); border-radius:10px; color:var(--text-muted); font-size:0.82rem; line-height:1.4; }
@@ -95,7 +103,10 @@
   <div id="schedulerHeader">
     <div>
       <h1 id="schedulerTitle">Today</h1>
-      <p id="schedulerSubtitle" class="scheduler-subtitle">What matters now.</p>
+      <div class="scheduler-subtitle-row">
+        <p id="schedulerSubtitle" class="scheduler-subtitle">What matters now.</p>
+        <button type="button" class="scheduler-link-btn" id="schedulerPrimaryPrompt" hidden>Set a primary objective</button>
+      </div>
     </div>
     <div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;justify-content:flex-end;">
       <div id="schedulerMeta" class="scheduler-meta"></div>
@@ -113,11 +124,8 @@
     <div class="scheduler-home-grid">
       <section class="scheduler-card">
         <div class="scheduler-section-head">
-          <h2>Today</h2>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-            <span id="schedulerHomeCount" class="scheduler-count"></span>
-            <button type="button" class="scheduler-btn primary" id="schedulerPlanNext30">Plan next 30m</button>
-          </div>
+          <h2>Today <span id="schedulerHomeCount" class="scheduler-count"></span></h2>
+          <button type="button" class="scheduler-btn primary" id="schedulerPlanNext30">Plan next 30m</button>
         </div>
         <p class="scheduler-section-note">Primary objectives first. Choose a task, then plan it.</p>
         <div id="schedulerHomeList" class="scheduler-task-list"></div>
