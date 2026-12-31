@@ -1056,10 +1056,13 @@ export function summarizeRecentFocusByObjective({ tasks = [], commitments = [], 
   return Array.from(byObjective.values());
 }
 
-export function sessionLengthCompletionPattern({ tasks = [], commitments = [], minSamplesPerBucket = 3 } = {}) {
+export function sessionLengthCompletionPattern({ tasks = [], commitments = [], minSamplesPerBucket = 3, toDateKey = "" } = {}) {
+  const cutoff = normalizeSchedulerDateKey(toDateKey) || todayKeyLocal();
   const buckets = new Map(); // key: duration
   const add = (item) => {
     for (const block of getFocusBlocks(item)) {
+      const dateKey = normalizeSchedulerDateKey(block.dateKey);
+      if (dateKey && dateKey > cutoff) continue; // ignore future planned blocks
       const dur = Math.max(5, Math.floor(Number(block.durationMinutes) || 0));
       if (!buckets.has(dur)) buckets.set(dur, { minutes: dur, planned: 0, done: 0 });
       const row = buckets.get(dur);

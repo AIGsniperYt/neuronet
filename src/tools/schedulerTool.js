@@ -1409,7 +1409,7 @@ export async function initSchedulerTool(deps, context = {}) {
     }
 
     // session-length completion pattern
-    const pattern = sessionLengthCompletionPattern({ tasks: state.tasks || [], commitments: state.commitments || [], minSamplesPerBucket: 3 });
+    const pattern = sessionLengthCompletionPattern({ tasks: state.tasks || [], commitments: state.commitments || [], minSamplesPerBucket: 3, toDateKey: state.todayKey });
     if (pattern.confident && pattern.betterMinutes && pattern.worseMinutes) {
       candidates.push({
         dedupeKey: `sched-session-pattern-${state.todayKey}-${pattern.betterMinutes}-${pattern.worseMinutes}`,
@@ -1656,7 +1656,9 @@ export async function initSchedulerTool(deps, context = {}) {
       habitNote = `Usual times: ${habitBands[0]} or ${habitBands[1]}. Pick one.`;
     }
     const win = chosenBand ? bandWindow(chosenBand, baseWin) : baseWin;
-    if (chosenBand && el.popoverStart && (!state.suggestionPreview || state.suggestionPreview.ownerId !== owner.id || bandOverride)) {
+    const currentStart = String(el.popoverStart?.value || "").trim();
+    const isDefaultStart = !currentStart || currentStart === "09:00";
+    if (chosenBand && el.popoverStart && (bandOverride || isDefaultStart)) {
       el.popoverStart.value = minutesLabel(Math.max(win.startMinutes, bandStart[chosenBand] ?? win.startMinutes));
     }
     const blocks = [];

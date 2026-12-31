@@ -556,7 +556,26 @@ export function run() {
       {id:"e",dateKey:"2026-12-30",startTime:"13:00",durationMinutes:60,kind:"focus",done:false},
       {id:"f",dateKey:"2026-12-30",startTime:"14:00",durationMinutes:60,kind:"focus",done:true},
     ]}];
-    const out = sessionLengthCompletionPattern({ tasks, minSamplesPerBucket: 3 });
+    const out = sessionLengthCompletionPattern({ tasks, minSamplesPerBucket: 3, toDateKey: "2026-12-30" });
+    assertEq(out.confident, true);
+    assertEq(out.betterMinutes, 30);
+    assertEq(out.worseMinutes, 60);
+  });
+
+  test("sessionLengthCompletionPattern ignores future planned blocks", () => {
+    const tasks = [{ schedulerBlocks:[
+      {id:"a",dateKey:"2026-12-29",startTime:"09:00",durationMinutes:30,kind:"focus",done:true},
+      {id:"b",dateKey:"2026-12-29",startTime:"10:00",durationMinutes:30,kind:"focus",done:true},
+      {id:"c",dateKey:"2026-12-29",startTime:"11:00",durationMinutes:30,kind:"focus",done:false},
+      {id:"d",dateKey:"2026-12-29",startTime:"12:00",durationMinutes:60,kind:"focus",done:false},
+      {id:"e",dateKey:"2026-12-29",startTime:"13:00",durationMinutes:60,kind:"focus",done:false},
+      {id:"f",dateKey:"2026-12-29",startTime:"14:00",durationMinutes:60,kind:"focus",done:true},
+      // Future planned blocks must not count as incomplete evidence.
+      {id:"z1",dateKey:"2027-01-05",startTime:"09:00",durationMinutes:30,kind:"focus",done:false},
+      {id:"z2",dateKey:"2027-01-05",startTime:"10:00",durationMinutes:30,kind:"focus",done:false},
+      {id:"z3",dateKey:"2027-01-05",startTime:"11:00",durationMinutes:30,kind:"focus",done:false},
+    ]}];
+    const out = sessionLengthCompletionPattern({ tasks, minSamplesPerBucket: 3, toDateKey: "2026-12-30" });
     assertEq(out.confident, true);
     assertEq(out.betterMinutes, 30);
     assertEq(out.worseMinutes, 60);
