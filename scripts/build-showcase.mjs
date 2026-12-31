@@ -547,7 +547,7 @@ ${galleryCss}
         <ul class="nav-links">
             <li><a href="#versions">Versions</a></li>
             <li><a href="#stats">Stats</a></li>
-            <li><a href="https://aigsniperyt.github.io/">Homepage</a></li>
+            <li><a href="https://aigsniperyt.github.io/">Portfolio</a></li>
             <li><button id="themeToggle" class="theme-toggle">Switch Theme</button></li>
         </ul>
     </div>
@@ -628,7 +628,7 @@ ${galleryCss}
     <div class="container">
         <div class="footer-content">
             <div class="breadcrumb">
-                <a href="https://aigsniperyt.github.io/">Homepage</a>
+                <a href="https://aigsniperyt.github.io/">Portfolio</a>
                 <span>/</span>
                 <span>Version History</span>
             </div>
