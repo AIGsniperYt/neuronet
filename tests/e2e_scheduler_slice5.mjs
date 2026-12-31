@@ -18,7 +18,9 @@ const browser = await puppeteer.launch({ executablePath, headless:true, args:["-
 const page = await browser.newPage();
 const errs=[]; page.on("pageerror", e=>errs.push(String(e.message||e))); page.on("console", msg=>{ if(msg.type()==='error') errs.push(msg.text()); });
 const dialogAnswers = [];
+let dialogCount = 0;
 page.on("dialog", async (dialog) => {
+  dialogCount += 1;
   const next = dialogAnswers.length ? dialogAnswers.shift() : { accept: true };
   try {
     if (dialog.type() === "prompt") await dialog.accept(next.text ?? "");
@@ -89,12 +91,54 @@ try {
   ok("accept all creates remaining suggested blocks", blocksAfterAll >= 2);
 
   // Third suggest should auto-apply ratio (no dialog). We do not push an answer.
-  const dialogCountBefore = dialogAnswers.length;
+  const dialogCountBefore = dialogCount;
   await page.evaluate(()=>document.getElementById("schedulerSuggestTimes")?.click());
   await delay(500);
-  ok("auto-apply used no dialog", dialogAnswers.length === dialogCountBefore);
+  ok("auto-apply used no dialog", dialogCount === dialogCountBefore);
   const preview3 = await page.evaluate(()=>{ const el=document.getElementById("schedulerSuggestionPreview"); return !!el && getComputedStyle(el).display !== "none"; });
   ok("auto-apply still shows preview", preview3);
+
+  // stale preview clears on view change
+  await page.evaluate(()=>document.getElementById("schedulerViewPlan")?.click());
+  await delay(200);
+  const previewAfterViewChange = await page.evaluate(()=>{ const el=document.getElementById("schedulerSuggestionPreview"); return !el || getComputedStyle(el).display === "none"; });
+  ok("preview clears on view change", previewAfterViewChange);
+
+  // future-date window uses 08:00-22:00
+  await page.evaluate(()=>document.getElementById("schedulerViewHome")?.click());
+  await delay(200);
+  await page.evaluate(()=>{ const btn=[...document.querySelectorAll('[data-action="select-home"]')].find(b=>b.dataset.homeKind==="task"); if(btn) btn.click(); });
+  await delay(100);
+  const tomorrow = await page.evaluate(()=>{ const d=new Date(); d.setDate(d.getDate()+1); const p=n=>String(n).padStart(2,"0"); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`; });
+  await page.evaluate((tomorrow)=>{ const d=document.getElementById("schedulerPopoverDate"); if(d) d.value=tomorrow; }, tomorrow);
+  const dialogCountBeforeFuture = dialogCount;
+  await page.evaluate(()=>document.getElementById("schedulerSuggestTimes")?.click());
+  await delay(500);
+  ok("future-date suggest auto-applies without dialog", dialogCount === dialogCountBeforeFuture);
+  const futureNote = await page.evaluate(()=>document.getElementById("schedulerSuggestionNote")?.textContent || "");
+  ok("future-date suggestion uses 08:00 window", futureNote.includes("08:00"));
+
+  // stale preview clears on selection clear/close
+  await page.evaluate(()=>document.getElementById("schedulerPopoverClose")?.click());
+  await delay(100);
+  const previewAfterClose = await page.evaluate(()=>{ const el=document.getElementById("schedulerSuggestionPreview"); return !el || getComputedStyle(el).display === "none"; });
+  ok("preview clears on popover close", previewAfterClose);
+
+  // Stretch preview + accept (auto ratio, prompt for minutes)
+  await page.evaluate(()=>document.getElementById("schedulerViewPlan")?.click());
+  await delay(200);
+  // select first block
+  await page.evaluate(()=>{ const btn=document.querySelector('[data-action="select-block"]'); if(btn) btn.click(); });
+  await delay(200);
+  dialogAnswers.push({ text: "90" }); // stretch total minutes prompt
+  await page.evaluate(()=>document.getElementById("schedulerStretch")?.click());
+  await delay(500);
+  const stretchPreview = await page.evaluate(()=>{ const el=document.getElementById("schedulerSuggestionPreview"); return !!el && getComputedStyle(el).display !== "none"; });
+  ok("stretch preview visible", stretchPreview);
+  await page.evaluate(()=>document.getElementById("schedulerAcceptAllSuggestions")?.click());
+  await delay(600);
+  const blocksAfterStretch = await page.evaluate(async ()=>{ const db=await new Promise((res,rej)=>{const r=indexedDB.open("neuronet");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}); const rows=await new Promise((res,rej)=>{const tx=db.transaction("tasks","readonly"); const r=tx.objectStore("tasks").getAll(); r.onsuccess=()=>res(r.result||[]); r.onerror=()=>rej(r.error);}); db.close(); return (rows.find(t=>t.id==="t1")?.schedulerBlocks||[]).length; });
+  ok("stretch accept creates additional blocks", blocksAfterStretch >= 3);
 
   // system message visible and survives tool switch
   const msgVisible = await page.evaluate(()=>{ const t = document.body.innerText || ""; return t.includes("rhythm") || t.includes("I'll use"); });

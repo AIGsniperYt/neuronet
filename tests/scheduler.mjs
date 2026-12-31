@@ -519,9 +519,29 @@ export function run() {
     const first = nextPomodoroPrompt({ intent: null, effortLevel: "high" });
     assertEq(first.mode, "confirm");
     assertEq(first.suggested.label, "40/10");
-    const learned = nextPomodoroPrompt({ intent: { learnedRatio: { focusMinutes: 30, breakMinutes: 5, samples: 1 } }, effortLevel: "high" });
+    const learned = nextPomodoroPrompt({ intent: { learnedRatio: { focusMinutes: 30, breakMinutes: 5, samples: 1, autoApply: false } }, effortLevel: "high" });
     assertEq(learned.mode, "reuse");
     assertEq(learned.suggested.label, "30/5");
+    const auto = nextPomodoroPrompt({ intent: { learnedRatio: { focusMinutes: 30, breakMinutes: 5, samples: 2, autoApply: true } }, effortLevel: "high" });
+    assertEq(auto.mode, "auto");
+    assertEq(auto.suggested.label, "30/5");
+    // decline keeps asking (learned but autoApply false)
+    const declined = nextPomodoroPrompt({ intent: { learnedRatio: { focusMinutes: 25, breakMinutes: 5, samples: 1, autoApply: false } }, effortLevel: "high" });
+    assertEq(declined.mode, "reuse");
+  });
+
+  test("normalizeSchedulerIntent learnedRatio autoApply round-trip and tolerance", () => {
+    const a = normalizeSchedulerIntent({ targetSessions: 2, defaultSessionMinutes: 30, breakMinutes: 5, autoBreaks: false, learnedRatio: { focusMinutes: 25, breakMinutes: 5, samples: 2, updatedAt: 10, autoApply: true } });
+    assertEq(a.learnedRatio.autoApply, true);
+    assertEq(a.learnedRatio.focusMinutes, 25);
+    const b = normalizeSchedulerIntent({ learnedRatio: { focusMinutes: 30, breakMinutes: 5, samples: 1, autoApply: false } });
+    assertEq(b.learnedRatio.autoApply, false);
+    const legacy = normalizeSchedulerIntent({ learnedRatio: { focusMinutes: 30, breakMinutes: 5, samples: 1 } });
+    assertEq(legacy.learnedRatio.autoApply, false);
+    const bad = normalizeSchedulerIntent({ learnedRatio: { focusMinutes: "x", breakMinutes: null, samples: 0 } });
+    assertEq(bad.learnedRatio, null);
+    const malformed = normalizeSchedulerIntent({ learnedRatio: "bad" });
+    assertEq(malformed.learnedRatio, null);
   });
 
   test("inferHabitTimeBands finds strong single band after evidence threshold", () => {

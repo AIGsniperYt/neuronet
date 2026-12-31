@@ -37,7 +37,9 @@ import {
   buildStretchPlan,
   recommendPomodoroRatio,
   nextPomodoroPrompt,
-  collectOccupiedIntervals
+  collectOccupiedIntervals,
+  getTimeBand,
+  inferHabitTimeBands
 } from "./schedulerModel.js";
 import {
   loadObjectives,
@@ -455,6 +457,8 @@ export async function initSchedulerTool(deps, context = {}) {
 
   function setInspectorEmpty(message = "Select a task or block to plan a session.") {
     state.inspectorKey = "";
+    state.inspectorIdentityKey = "";
+    hideSuggestionPreview();
     if (el.popoverTitle) el.popoverTitle.textContent = "Plan / Inspector";
     if (el.popoverEmpty) { el.popoverEmpty.style.display = ""; el.popoverEmpty.textContent = message; }
     if (el.popoverBody) el.popoverBody.style.display = "none";
@@ -1555,22 +1559,38 @@ export async function initSchedulerTool(deps, context = {}) {
         if (bEnd <= result.windowEndMinutes) previewSlots.push({ dateKey, startMinutes: bStart, endMinutes: bEnd, startTime: minutesLabel(bStart), endTime: minutesLabel(bEnd), durationMinutes: breakMinutes, kind: "break" });
       }
     }
+    // Habit hint from recent placement history (deterministic, evidence-threshold)
+    const obs = normalizeSchedulerBlocks(owner.schedulerBlocks).filter((b)=>b && b.kind!=='break').map((b)=>({ minutes: minutesFromTime(b.startTime), at: Date.parse(String(b.dateKey||'')+'T00:00:00') || 0 }));
+    const habit = inferHabitTimeBands(obs, { minObservations: 3, recentLimit: 20 });
+    let habitNote = "";
+    if (habit.confident && habit.band) habitNote = `Usual time: ${habit.band}.`;
+    else if (habit.confident && habit.bands.length > 1) habitNote = `Usual times: ${habit.bands[0]} or ${habit.bands[1]} (pick what fits).`;
     const noteParts = [`Window ${minutesLabel(result.windowStartMinutes)}–${minutesLabel(result.windowEndMinutes)}. ${result.slots.length} focus slot(s) suggested.`];
+    if (habitNote) noteParts.push(habitNote);
     if (result.remaining > 0) noteParts.push(`${result.remaining} session(s) could not fit. No existing blocks were moved.`);
     if (result.slots.length === 0) noteParts.push("No free space found in this window.");
     state.suggestionPreview = { ownerType, ownerId: owner.id, dateKey, slots: previewSlots, note: noteParts.join(" ") };
     renderSuggestionPreview();
   }
 
+  function previewMatchesSelection(p) {
+    if (!p) return false;
+    const sel = getSelectedOwner();
+    if (!sel) return false;
+    if (sel.ownerType !== p.ownerType || String(sel.owner?.id || "") !== String(p.ownerId || "")) return false;
+    // date is tied to the suggestion; allow if same
+    return true;
+  }
+
   async function acceptSuggestedSlot(index) {
     const p = state.suggestionPreview;
     if (!p) return;
+    if (!previewMatchesSelection(p)) { hideSuggestionPreview(); setStatus("Suggestion no longer matches the selected item.", true); return; }
     const slot = p.slots[index];
     if (!slot) return;
     await addBlockForOwner({ ownerType: p.ownerType, ownerId: p.ownerId, dateKey: p.dateKey, startMinutes: slot.startMinutes, durationMinutes: slot.durationMinutes, kind: slot.kind || "focus" });
-    // remove accepted slot from preview
     const cur = state.suggestionPreview;
-    if (cur && cur.ownerId === p.ownerId) {
+    if (cur && cur.ownerId === p.ownerId && cur.dateKey === p.dateKey) {
       cur.slots = cur.slots.filter((_, i) => i !== index);
       if (!cur.slots.length) hideSuggestionPreview(); else renderSuggestionPreview();
     }
@@ -1579,6 +1599,7 @@ export async function initSchedulerTool(deps, context = {}) {
   async function acceptAllSuggestions() {
     const p = state.suggestionPreview;
     if (!p) return;
+    if (!previewMatchesSelection(p)) { hideSuggestionPreview(); setStatus("Suggestion no longer matches the selected item.", true); return; }
     const slots = p.slots.slice();
     hideSuggestionPreview();
     for (const slot of slots) {
