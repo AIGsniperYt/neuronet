@@ -10,8 +10,8 @@ Baseline at handoff: `419f34f4`
 - [x] Slice 1 — App-level System Message channel *(implemented locally in `6f3513c4`, reviewed and tests verified; awaiting owner local test)*
 - [x] Slice 2 — Objectives and shared session/intent data foundation *(implemented locally in `3d543cee`; break-duration follow-up fixed in `9f4a559d`; reviewed)*
 - [x] Slice 3 — Today Home triage + `Plan day` deeper view *(implemented locally in `788b14e7`; prerequisite break fix `9f4a559d`; review follow-ups fixed in `1a81a4fd`)*
-- [~] Slice 4 — Persistent Plan/Inspector, multi-session/multi-day planning, flexible quota *(implemented locally in `0048ca16`; reviewed — required follow-ups before Slice 5: deterministic/duplicate-safe log-session IDs, include commitment blocks in Plan-next-30m occupancy, commitment selected highlight, strengthen e2e for log dedupe/undo/break removal/Complete today/remove-from-today preservation)*
-- [ ] Slice 5 — Deterministic suggestions, breaks, stretch, adaptive Pomodoro ratio
+- [x] Slice 4 — Persistent Plan/Inspector, multi-session/multi-day planning, flexible quota *(implemented locally in `0048ca16`; review follow-ups fixed in `557c7987`)*
+- [~] Slice 5 — Deterministic suggestions, breaks, stretch, adaptive Pomodoro ratio *(implemented locally in `d8f78ed3`; reviewed — required follow-ups before Slice 6: implement true second-confirm -> auto-apply ratio state with additive learnedRatio flag and system-message-on-adaptation, keep decline re-asking and explicit override updating learned value, hide stale suggestion preview on selection change / use 08:00 window for future dates, add Slice 5 e2e with dialog handling for preview/accept/stretch/system toast)*
 - [ ] Slice 6 — Habit time learning + cross-tool system insights + primary-objective observation
 
 **Process:** send one slice at a time to the implementation agent. After each slice, review the changes, run/verify tests, and test locally before sending the next slice. Do not send all slices in one go.
