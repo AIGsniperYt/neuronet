@@ -40,6 +40,7 @@ import {
   applyLearnedRatioOverride,
   summarizeRecentFocusByObjective,
   sessionLengthCompletionPattern,
+  primaryObjectiveImbalance,
   upsertSchedulerTimeEntry
 } from "../src/tools/schedulerModel.js";
 import { normalizeTimeEntry } from "../src/tools/tasksModel.js";
@@ -559,6 +560,24 @@ export function run() {
     assertEq(out.confident, true);
     assertEq(out.betterMinutes, 30);
     assertEq(out.worseMinutes, 60);
+  });
+
+  test("primaryObjectiveImbalance includes commitments and all primary objectives", () => {
+    const objectives = [{id:"p1",name:"P1",tier:"primary"},{id:"p2",name:"P2",tier:"primary"},{id:"s1",name:"S1",tier:"secondary"}];
+    const tasks = [
+      { id:"t1", objectiveId:"p1", done:false, schedulerBlocks:[{id:"b1",dateKey:"2026-12-31",startTime:"09:00",durationMinutes:30,kind:"focus",done:false}] },
+      { id:"t2", objectiveId:"s1", done:false, schedulerBlocks:[{id:"b2",dateKey:"2026-12-31",startTime:"10:00",durationMinutes:30,kind:"focus",done:true}] },
+    ];
+    const commitments = [
+      { id:"c1", objectiveId:"p2", schedulerBlocks:[{id:"b3",dateKey:"2026-12-31",startTime:"11:00",durationMinutes:30,kind:"focus",done:false}] }
+    ];
+    const out = primaryObjectiveImbalance({ tasks, commitments, objectives, dateKey:"2026-12-31" });
+    assertEq(out.primaryPlanned, 2);
+    assertEq(out.primaryDone, 0);
+    assertEq(out.otherPlanned, 1);
+    assertEq(out.otherDone, 1);
+    assertEq(out.otherAhead, true);
+    assertEq(out.primaryHasNoPlan, false);
   });
 
   test("applyLearnedRatioOverride updates learned ratio and preserves autoApply", () => {

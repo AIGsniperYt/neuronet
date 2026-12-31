@@ -1077,3 +1077,25 @@ export function sessionLengthCompletionPattern({ tasks = [], commitments = [], m
   if ((best.rate - worst.rate) < 0.25) return { confident: false, betterMinutes: best.minutes, worseMinutes: worst.minutes, rows };
   return { confident: true, betterMinutes: best.minutes, worseMinutes: worst.minutes, rows };
 }
+
+export function primaryObjectiveImbalance({ tasks = [], commitments = [], objectives = [], dateKey = "" } = {}) {
+  const dk = normalizeSchedulerDateKey(dateKey) || todayKeyLocal();
+  const primaryIds = new Set((Array.isArray(objectives) ? objectives : []).filter((o) => o && o.tier === "primary" && o.id).map((o) => String(o.id)));
+  let primaryPlanned = 0, primaryDone = 0, otherPlanned = 0, otherDone = 0;
+  const count = (item) => {
+    const blocks = getFocusBlocks(item).filter((b) => normalizeSchedulerDateKey(b.dateKey) === dk);
+    if (!blocks.length) return;
+    const isPrimary = primaryIds.has(String(item?.objectiveId || ""));
+    for (const b of blocks) {
+      if (isPrimary) { primaryPlanned += 1; if (b.done === true) primaryDone += 1; }
+      else { otherPlanned += 1; if (b.done === true) otherDone += 1; }
+    }
+  };
+  for (const t of Array.isArray(tasks) ? tasks : []) if (!t?.done) count(t);
+  for (const c of Array.isArray(commitments) ? commitments : []) count(c);
+  return {
+    primaryPlanned, primaryDone, otherPlanned, otherDone,
+    primaryHasNoPlan: primaryPlanned === 0 && otherPlanned > 0 && primaryIds.size > 0,
+    otherAhead: primaryPlanned > 0 && otherDone > primaryDone && otherPlanned > 0
+  };
+}
