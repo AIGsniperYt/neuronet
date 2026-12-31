@@ -1555,12 +1555,25 @@ export async function initSchedulerTool(deps, context = {}) {
         if (bEnd <= result.windowEndMinutes) previewSlots.push({ dateKey, startMinutes: bStart, endMinutes: bEnd, startTime: minutesLabel(bStart), endTime: minutesLabel(bEnd), durationMinutes: breakMinutes, kind: "break" });
       }
     }
-    // Habit hint from recent placement history (deterministic, evidence-threshold)
-    const obs = normalizeSchedulerBlocks(owner.schedulerBlocks).filter((b)=>b && b.kind!=='break').map((b)=>({ minutes: minutesFromTime(b.startTime), at: Date.parse(String(b.dateKey||'')+'T00:00:00') || 0 }));
+    // Habit hint from recent actual placement history (deterministic, evidence-threshold)
+    const today = todayKeyLocal();
+    const obs = normalizeSchedulerBlocks(owner.schedulerBlocks)
+      .filter((b)=>b && b.kind!=='break' && normalizeSchedulerDateKey(b.dateKey) && normalizeSchedulerDateKey(b.dateKey) <= today)
+      .map((b)=>({ minutes: minutesFromTime(b.startTime), at: Date.parse(String(b.dateKey||'')+'T00:00:00') || 0 }));
     const habit = inferHabitTimeBands(obs, { minObservations: 3, recentLimit: 20 });
     let habitNote = "";
-    if (habit.confident && habit.band) habitNote = `Usual time: ${habit.band}.`;
-    else if (habit.confident && habit.bands.length > 1) habitNote = `Usual times: ${habit.bands[0]} or ${habit.bands[1]} (pick what fits).`;
+    const bandStart = { morning: 9*60, afternoon: 13*60, evening: 18*60, night: 20*60 };
+    if (habit.confident && habit.band) {
+      habitNote = `Usual time: ${habit.band}.`;
+      if (el.popoverStart && (!el.popoverStart.value || el.popoverStart.value === "09:00")) {
+        el.popoverStart.value = minutesLabel(bandStart[habit.band] ?? 9*60);
+      }
+    } else if (habit.confident && habit.bands.length > 1) {
+      habitNote = `Usual times: ${habit.bands[0]} or ${habit.bands[1]} (pick what fits).`;
+      if (el.popoverStart && (!el.popoverStart.value || el.popoverStart.value === "09:00")) {
+        el.popoverStart.value = minutesLabel(bandStart[habit.bands[0]] ?? 9*60);
+      }
+    }
     const noteParts = [`Window ${minutesLabel(result.windowStartMinutes)}–${minutesLabel(result.windowEndMinutes)}. ${result.slots.length} focus slot(s) suggested.`];
     if (habitNote) noteParts.push(habitNote);
     if (result.remaining > 0) noteParts.push(`${result.remaining} session(s) could not fit. No existing blocks were moved.`);

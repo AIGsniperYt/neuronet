@@ -38,6 +38,8 @@ import {
   getTimeBand,
   inferHabitTimeBands,
   applyLearnedRatioOverride,
+  summarizeRecentFocusByObjective,
+  sessionLengthCompletionPattern,
   upsertSchedulerTimeEntry
 } from "../src/tools/schedulerModel.js";
 import { normalizeTimeEntry } from "../src/tools/tasksModel.js";
@@ -529,6 +531,34 @@ export function run() {
     // decline keeps asking (learned but autoApply false)
     const declined = nextPomodoroPrompt({ intent: { learnedRatio: { focusMinutes: 25, breakMinutes: 5, samples: 1, autoApply: false } }, effortLevel: "high" });
     assertEq(declined.mode, "reuse");
+  });
+
+  test("summarizeRecentFocusByObjective includes tasks and commitments for focus blocks in range", () => {
+    const rows = summarizeRecentFocusByObjective({
+      objectives: [{id:"o1", name:"Primary", tier:"primary"}],
+      tasks: [{ objectiveId:"o1", schedulerBlocks:[{id:"t1", dateKey:"2026-12-29", startTime:"09:00", durationMinutes:30, kind:"focus", done:true},{id:"t2", dateKey:"2026-12-30", startTime:"09:00", durationMinutes:60, kind:"focus", done:false}]}],
+      commitments: [{ objectiveId:"o1", schedulerBlocks:[{id:"c1", dateKey:"2026-12-30", startTime:"10:00", durationMinutes:30, kind:"focus", done:false}]}],
+      fromDateKey:"2026-12-29", toDateKey:"2026-12-30"
+    });
+    const p = rows.find(r=>r.objectiveId==="o1");
+    assertEq(p.plannedSessions, 3);
+    assertEq(p.doneSessions, 1);
+    assertEq(p.plannedMinutes, 120);
+  });
+
+  test("sessionLengthCompletionPattern detects materially better shorter sessions", () => {
+    const tasks = [{ schedulerBlocks:[
+      {id:"a",dateKey:"2026-12-30",startTime:"09:00",durationMinutes:30,kind:"focus",done:true},
+      {id:"b",dateKey:"2026-12-30",startTime:"10:00",durationMinutes:30,kind:"focus",done:true},
+      {id:"c",dateKey:"2026-12-30",startTime:"11:00",durationMinutes:30,kind:"focus",done:false},
+      {id:"d",dateKey:"2026-12-30",startTime:"12:00",durationMinutes:60,kind:"focus",done:false},
+      {id:"e",dateKey:"2026-12-30",startTime:"13:00",durationMinutes:60,kind:"focus",done:false},
+      {id:"f",dateKey:"2026-12-30",startTime:"14:00",durationMinutes:60,kind:"focus",done:true},
+    ]}];
+    const out = sessionLengthCompletionPattern({ tasks, minSamplesPerBucket: 3 });
+    assertEq(out.confident, true);
+    assertEq(out.betterMinutes, 30);
+    assertEq(out.worseMinutes, 60);
   });
 
   test("applyLearnedRatioOverride updates learned ratio and preserves autoApply", () => {

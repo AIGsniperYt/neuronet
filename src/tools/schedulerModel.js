@@ -1015,3 +1015,65 @@ export function applyLearnedRatioOverride(intent = null, { defaultSessionMinutes
   }
   return next;
 }
+
+export function summarizeRecentFocusByObjective({ tasks = [], commitments = [], objectives = [], fromDateKey = "", toDateKey = "" } = {}) {
+  const from = normalizeSchedulerDateKey(fromDateKey) || "";
+  const to = normalizeSchedulerDateKey(toDateKey) || "";
+  const inRange = (key) => {
+    const d = normalizeSchedulerDateKey(key);
+    if (!d) return false;
+    if (from && d < from) return false;
+    if (to && d > to) return false;
+    return true;
+  };
+  const byObjective = new Map();
+  const ensure = (id, name, tier) => {
+    const key = id || "";
+    if (!byObjective.has(key)) byObjective.set(key, { objectiveId: key, objectiveName: name || "Uncategorised", tier: tier || "secondary", plannedSessions: 0, doneSessions: 0, plannedMinutes: 0, doneMinutes: 0 });
+    return byObjective.get(key);
+  };
+  for (const o of Array.isArray(objectives) ? objectives : []) {
+    if (!o || !o.id) continue;
+    ensure(String(o.id), String(o.name || "Objective"), o.tier === "primary" ? "primary" : "secondary");
+  }
+  ensure("", "Uncategorised", "secondary");
+  const addItem = (item) => {
+    const objectiveId = String(item?.objectiveId || "");
+    const obj = (objectives || []).find((o) => o && o.id === objectiveId);
+    const row = ensure(objectiveId, obj?.name || "Uncategorised", obj?.tier === "primary" ? "primary" : "secondary");
+    for (const block of getFocusBlocks(item)) {
+      if (!inRange(block.dateKey)) continue;
+      row.plannedSessions += 1;
+      row.plannedMinutes += Math.max(0, Math.floor(Number(block.durationMinutes) || 0));
+      if (block.done === true) {
+        row.doneSessions += 1;
+        row.doneMinutes += Math.max(0, Math.floor(Number(block.durationMinutes) || 0));
+      }
+    }
+  };
+  for (const t of Array.isArray(tasks) ? tasks : []) addItem(t);
+  for (const c of Array.isArray(commitments) ? commitments : []) addItem(c);
+  return Array.from(byObjective.values());
+}
+
+export function sessionLengthCompletionPattern({ tasks = [], commitments = [], minSamplesPerBucket = 3 } = {}) {
+  const buckets = new Map(); // key: duration
+  const add = (item) => {
+    for (const block of getFocusBlocks(item)) {
+      const dur = Math.max(5, Math.floor(Number(block.durationMinutes) || 0));
+      if (!buckets.has(dur)) buckets.set(dur, { minutes: dur, planned: 0, done: 0 });
+      const row = buckets.get(dur);
+      row.planned += 1;
+      if (block.done === true) row.done += 1;
+    }
+  };
+  for (const t of Array.isArray(tasks) ? tasks : []) add(t);
+  for (const c of Array.isArray(commitments) ? commitments : []) add(c);
+  const rows = Array.from(buckets.values()).map((r) => ({ ...r, rate: r.planned > 0 ? r.done / r.planned : 0 })).filter((r) => r.planned >= minSamplesPerBucket).sort((a,b)=>a.minutes-b.minutes);
+  if (rows.length < 2) return { confident: false, betterMinutes: null, worseMinutes: null, rows };
+  const best = rows.slice().sort((a,b)=>b.rate-a.rate || b.planned-a.planned || a.minutes-b.minutes)[0];
+  const worst = rows.slice().sort((a,b)=>a.rate-b.rate || b.planned-a.planned || a.minutes-b.minutes)[0];
+  if (!best || !worst || best.minutes === worst.minutes) return { confident: false, betterMinutes: null, worseMinutes: null, rows };
+  if ((best.rate - worst.rate) < 0.25) return { confident: false, betterMinutes: best.minutes, worseMinutes: worst.minutes, rows };
+  return { confident: true, betterMinutes: best.minutes, worseMinutes: worst.minutes, rows };
+}
