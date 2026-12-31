@@ -48,17 +48,12 @@ function createRecordElement(record) {
   el.setAttribute("role", record.tone === "error" ? "alert" : "status");
   el.setAttribute("aria-live", record.tone === "error" ? "assertive" : "polite");
 
-  const icon = document.createElement("div");
-  icon.className = "nn-system-message-icon";
-  icon.setAttribute("aria-hidden", "true");
-  icon.textContent = record.tone === "error" ? "!" : "◆";
-
   const body = document.createElement("div");
   body.className = "nn-system-message-body";
 
   const kicker = document.createElement("span");
   kicker.className = "nn-system-message-kicker";
-  kicker.textContent = record.tone === "error" ? "System notice" : "Neuronet";
+  kicker.textContent = record.tone === "error" ? "⬡ system notice" : "⬡ system";
 
   const text = document.createElement("div");
   text.className = "nn-system-message-text";
@@ -95,7 +90,6 @@ function createRecordElement(record) {
   });
   actions.appendChild(dismissBtn);
 
-  el.appendChild(icon);
   el.appendChild(body);
   el.appendChild(actions);
   return el;

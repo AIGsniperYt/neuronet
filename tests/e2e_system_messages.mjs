@@ -83,6 +83,31 @@ async function main() {
     check("message rendered", firstCount === 1 && firstText.includes("Primary focus is drifting"));
     check("message has accessible role", role === "status");
 
+    const overlay = await page.evaluate(() => {
+      const root = document.getElementById("nnSystemMessages");
+      const card = document.querySelector(".nn-system-message");
+      const tool = document.getElementById("toolContainer");
+      const rootStyle = getComputedStyle(root);
+      const cardRect = card.getBoundingClientRect();
+      const toolRect = tool.getBoundingClientRect();
+      return {
+        position: rootStyle.position,
+        zIndex: Number(rootStyle.zIndex),
+        rightGap: window.innerWidth - cardRect.right,
+        bottomGap: window.innerHeight - cardRect.bottom,
+        cardWidth: cardRect.width,
+        rootParent: root.parentElement?.id || "",
+        toolTop: toolRect.top,
+        toolWidth: toolRect.width,
+        rootWidth: root.getBoundingClientRect().width
+      };
+    });
+    check("system message is fixed overlay", overlay.position === "fixed" && !overlay.rootParent.includes("mainContent"));
+    check("system message anchored bottom-right", overlay.rightGap >= 0 && overlay.rightGap <= 40 && overlay.bottomGap >= 0 && overlay.bottomGap <= 40, JSON.stringify(overlay));
+    check("system message is compact", overlay.cardWidth <= 380, String(overlay.cardWidth));
+    check("system message sits above tool content", overlay.zIndex >= 1000, String(overlay.zIndex));
+    check("system message does not displace the tool", overlay.rootWidth === 0 || overlay.toolTop === 0, JSON.stringify(overlay));
+
     // dedupe prevents duplicate spam
     await page.evaluate(() => {
       window.__neuronetPushSystemMessage({ text: "Primary focus is drifting. Return to the main objective.", dedupeKey: "focus-drift" });
