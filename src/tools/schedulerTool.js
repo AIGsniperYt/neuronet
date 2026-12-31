@@ -127,6 +127,7 @@ export async function initSchedulerTool(deps, context = {}) {
     title: $("schedulerTitle"),
     subtitle: $("schedulerSubtitle"),
     manageObjectives: $("schedulerManageObjectives"),
+    scaffoldSystemMessage: $("schedulerScaffoldSystemMessage"),
     viewHome: $("schedulerViewHome"),
     viewPlan: $("schedulerViewPlan"),
     homeView: $("schedulerHomeView"),
@@ -1803,6 +1804,35 @@ export async function initSchedulerTool(deps, context = {}) {
       render();
       return;
     }
+  });
+  // TEMPORARY SCAFFOLD: lets the owner repeatedly preview system-message toasts.
+  // Remove this handler, the button markup, and the element reference when styling is approved.
+  let scaffoldToastCount = 0;
+  const SCAFFOLD_SYSTEM_MESSAGES = [
+    { text: "Primary objective has no focus blocks planned today.", action: "Open Plan" },
+    { text: "Last 7 days: 3/7 planned focus sessions completed for Mathematics.", action: "Open Plan" },
+    { text: "Recent pattern: 25m sessions were completed more often than 50m sessions.", action: "Suggest times" },
+    { text: "A system notice with an error tone for contrast testing.", tone: "error" }
+  ];
+  el.scaffoldSystemMessage?.addEventListener("click", () => {
+    const sample = SCAFFOLD_SYSTEM_MESSAGES[scaffoldToastCount % SCAFFOLD_SYSTEM_MESSAGES.length];
+    scaffoldToastCount += 1;
+    const action = sample.action
+      ? {
+          label: sample.action,
+          onClick: () => {
+            if (sample.action === "Suggest times") void suggestTimesForSelection();
+            else { setView("plan"); render(); }
+          }
+        }
+      : undefined;
+    pushSystemMessage({
+      text: sample.text,
+      dedupeKey: `scheduler-scaffold-${Date.now()}-${scaffoldToastCount}`,
+      tone: sample.tone || "info",
+      ttlMs: 20000,
+      action
+    });
   });
   el.manageObjectives?.addEventListener("click", () => {
     el.objectivesList?.scrollIntoView?.({ block: "nearest" });
