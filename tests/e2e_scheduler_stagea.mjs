@@ -60,16 +60,12 @@ try {
     return {
       hasSelected: !!sel,
       aria: sel?.getAttribute('aria-current') || null,
-      pill: !!sel?.querySelector('.scheduler-selected-pill'),
-      unselectedAria: unselected?.getAttribute('aria-current') || null,
-      unselectedPill: !!unselected?.querySelector('.scheduler-selected-pill')
+      unselectedAria: unselected?.getAttribute('aria-current') || null
     };
   });
   ok("selected card has is-selected", selectedState.hasSelected);
   ok("selected card has aria-current true", selectedState.aria === "true");
-  ok("selected card has Selected pill", selectedState.pill);
   ok("unselected card has no aria-current", !selectedState.unselectedAria);
-  ok("unselected card has no Selected pill", !selectedState.unselectedPill);
 
   // 2. long title clamped and has title attribute
   const titleInfo = await page.evaluate(()=>{

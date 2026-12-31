@@ -299,7 +299,6 @@ export async function initSchedulerTool(deps, context = {}) {
       <article class="scheduler-task-card ${selected ? "is-selected" : ""}" data-task-id="${escapeHtml(task.id)}" draggable="true" tabindex="0" ${selected ? 'aria-current="true"' : ""} aria-label="Task ${title}">
         <div class="scheduler-task-head">
           <div class="scheduler-task-title" title="${escapeHtml(titleRaw)}">${title}</div>
-          ${selected ? `<span class="scheduler-selected-pill">Selected</span>` : ""}
         </div>
         ${meta ? `<div class="scheduler-task-meta"><span>${escapeHtml(meta)}</span></div>` : ""}
         <div class="scheduler-task-actions">
@@ -1216,8 +1215,7 @@ export async function initSchedulerTool(deps, context = {}) {
             <article class="scheduler-task-card ${selected ? "is-selected" : ""}" data-home-id="${escapeHtml(item.id)}" data-home-kind="commitment-occurrence" ${selected ? 'aria-current="true"' : ""}>
               <div class="scheduler-task-head">
                 <div class="scheduler-task-title" title="${escapeHtml(titleRaw)}">${escapeHtml(titleRaw)}</div>
-                ${selected ? `<span class="scheduler-selected-pill">Selected</span>` : ""}
-              </div>
+                    </div>
               <div class="scheduler-task-meta"><span>Flexible commitment · due today</span></div>
               <div class="scheduler-task-actions">
                 <button type="button" class="scheduler-btn ${selected ? "primary" : ""}" data-action="select-home" data-home-id="${escapeHtml(item.id)}" data-home-kind="commitment-occurrence">${selected ? "Selected" : "Select"}</button>
@@ -1233,8 +1231,7 @@ export async function initSchedulerTool(deps, context = {}) {
           <article class="scheduler-task-card ${selected ? "is-selected" : ""}" data-task-id="${escapeHtml(task.id)}" ${selected ? 'aria-current="true"' : ""}>
             <div class="scheduler-task-head">
               <div class="scheduler-task-title" title="${escapeHtml(titleRaw)}">${escapeHtml(titleRaw)}</div>
-              ${selected ? `<span class="scheduler-selected-pill">Selected</span>` : ""}
-            </div>
+                </div>
             <div class="scheduler-task-meta">
               <span>${escapeHtml(progLabel)}</span>
               ${task.dueDate ? `<span>Due ${escapeHtml(task.dueDate)}</span>` : `<span>No due date</span>`}
