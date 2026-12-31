@@ -39,7 +39,8 @@ import {
   nextPomodoroPrompt,
   collectOccupiedIntervals,
   getTimeBand,
-  inferHabitTimeBands
+  inferHabitTimeBands,
+  applyLearnedRatioOverride
 } from "./schedulerModel.js";
 import {
   loadObjectives,
@@ -1314,6 +1315,7 @@ export async function initSchedulerTool(deps, context = {}) {
   }
 
   function maybePushPrimaryInsight() {
+    if (state.insightPushedForDay === state.todayKey) return;
     const primary = (state.objectives || []).find(o => o && o.tier === "primary");
     if (!primary) return;
     const primaryIds = new Set((state.objectives||[]).filter(o=>o && o.tier==="primary").map(o=>o.id));
@@ -1326,13 +1328,18 @@ export async function initSchedulerTool(deps, context = {}) {
       if (isPrimary) { primaryPlanned += focusToday.length; primaryDone += focusToday.filter(b=>b.done).length; }
       else { secondaryPlanned += focusToday.length; secondaryDone += focusToday.filter(b=>b.done).length; }
     }
+    let message = "";
+    let dedupeKey = "";
     if (primaryPlanned === 0 && secondaryPlanned > 0) {
-      pushSystemMessage({ text: `Primary objective "${primary.name}" has no focus blocks planned today.`, dedupeKey: `sched-primary-none-${state.todayKey}-${primary.id}`, tone: "info", ttlMs: 9000 });
-      return;
+      message = `Primary objective "${primary.name}" has no focus blocks planned today.`;
+      dedupeKey = `sched-primary-none-${state.todayKey}-${primary.id}`;
+    } else if (primaryPlanned > 0 && secondaryDone > primaryDone && secondaryPlanned > 0) {
+      message = `Today: ${primaryDone}/${primaryPlanned} primary focus sessions done, ${secondaryDone}/${secondaryPlanned} on other objectives.`;
+      dedupeKey = `sched-primary-balance-${state.todayKey}`;
     }
-    if (primaryPlanned > 0 && secondaryDone > primaryDone && secondaryPlanned > 0) {
-      pushSystemMessage({ text: `Today: ${primaryDone}/${primaryPlanned} primary focus sessions done, ${secondaryDone}/${secondaryPlanned} on other objectives.`, dedupeKey: `sched-primary-balance-${state.todayKey}`, tone: "info", ttlMs: 9000 });
-    }
+    if (!message) return;
+    state.insightPushedForDay = state.todayKey;
+    pushSystemMessage({ text: message, dedupeKey, tone: "info", ttlMs: 9000 });
   }
 
   function render() {
@@ -1365,22 +1372,11 @@ export async function initSchedulerTool(deps, context = {}) {
     if (!sel) return;
     const { ownerType, owner } = sel;
     const current = (owner && owner.schedulerIntent && typeof owner.schedulerIntent === "object") ? owner.schedulerIntent : {};
-    const nextIntent = { ...current, ...patch };
-    // If user explicitly overrides session/break minutes and a learned ratio exists, update it deterministically.
+    let nextIntent = { ...current, ...patch };
     if (current.learnedRatio && (Object.prototype.hasOwnProperty.call(patch, "defaultSessionMinutes") || Object.prototype.hasOwnProperty.call(patch, "breakMinutes"))) {
-      const focusMinutes = Math.max(5, Math.floor(Number(nextIntent.defaultSessionMinutes ?? current.learnedRatio.focusMinutes ?? 30)));
-      const breakMinutes = Math.max(0, Math.floor(Number(nextIntent.breakMinutes ?? current.learnedRatio.breakMinutes ?? 0)));
-      const changed = focusMinutes !== Number(current.learnedRatio.focusMinutes) || breakMinutes !== Number(current.learnedRatio.breakMinutes);
-      if (changed) {
-        nextIntent.learnedRatio = {
-          ...current.learnedRatio,
-          focusMinutes,
-          breakMinutes,
-          samples: Math.max(1, Math.floor(Number(current.learnedRatio.samples) || 1)) + 1,
-          updatedAt: Date.now(),
-          autoApply: current.learnedRatio.autoApply === true
-        };
-      }
+      nextIntent = applyLearnedRatioOverride(current, { defaultSessionMinutes: nextIntent.defaultSessionMinutes, breakMinutes: nextIntent.breakMinutes });
+      // preserve any other patched fields
+      for (const [k,v] of Object.entries(patch)) { if (k !== "defaultSessionMinutes" && k !== "breakMinutes") nextIntent[k] = v; }
     }
     for (const k of Object.keys(nextIntent)) { if (nextIntent[k] === null || nextIntent[k] === undefined) delete nextIntent[k]; }
     try {
@@ -1578,7 +1574,8 @@ export async function initSchedulerTool(deps, context = {}) {
     const sel = getSelectedOwner();
     if (!sel) return false;
     if (sel.ownerType !== p.ownerType || String(sel.owner?.id || "") !== String(p.ownerId || "")) return false;
-    // date is tied to the suggestion; allow if same
+    const currentDate = normalizeSchedulerDateKey(el.popoverDate?.value || "") || sel.occurrenceDateKey || state.todayKey;
+    if (normalizeSchedulerDateKey(p.dateKey) !== normalizeSchedulerDateKey(currentDate)) return false;
     return true;
   }
 
@@ -1719,6 +1716,7 @@ export async function initSchedulerTool(deps, context = {}) {
   el.popover?.addEventListener("click", onPopoverClick);
   el.popoverStart?.addEventListener("change", onPopoverStartChange);
   el.popoverDuration?.addEventListener("change", onPopoverDurationChange);
+  el.popoverDate?.addEventListener("change", () => { hideSuggestionPreview(); });
   el.targetCustom?.addEventListener("change", () => {
     const n = Math.floor(Number(el.targetCustom?.value));
     if (Number.isFinite(n) && n >= 1 && n <= 48) void saveOwnerIntent({ targetSessions: n });

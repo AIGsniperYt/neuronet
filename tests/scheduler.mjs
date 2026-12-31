@@ -37,6 +37,7 @@ import {
   findFreeGaps,
   getTimeBand,
   inferHabitTimeBands,
+  applyLearnedRatioOverride,
   upsertSchedulerTimeEntry
 } from "../src/tools/schedulerModel.js";
 import { normalizeTimeEntry } from "../src/tools/tasksModel.js";
@@ -528,6 +529,17 @@ export function run() {
     // decline keeps asking (learned but autoApply false)
     const declined = nextPomodoroPrompt({ intent: { learnedRatio: { focusMinutes: 25, breakMinutes: 5, samples: 1, autoApply: false } }, effortLevel: "high" });
     assertEq(declined.mode, "reuse");
+  });
+
+  test("applyLearnedRatioOverride updates learned ratio and preserves autoApply", () => {
+    const base = { targetSessions: 2, defaultSessionMinutes: 30, breakMinutes: 5, autoBreaks: false, learnedRatio: { focusMinutes: 30, breakMinutes: 5, samples: 2, updatedAt: 10, autoApply: true } };
+    const next = applyLearnedRatioOverride(base, { defaultSessionMinutes: 25, breakMinutes: 10 });
+    assertEq(next.learnedRatio.focusMinutes, 25);
+    assertEq(next.learnedRatio.breakMinutes, 10);
+    assertEq(next.learnedRatio.samples, 3);
+    assertEq(next.learnedRatio.autoApply, true);
+    const unchanged = applyLearnedRatioOverride(base, { defaultSessionMinutes: 30, breakMinutes: 5 });
+    assertEq(unchanged.learnedRatio.samples, 2);
   });
 
   test("normalizeSchedulerIntent learnedRatio autoApply round-trip and tolerance", () => {

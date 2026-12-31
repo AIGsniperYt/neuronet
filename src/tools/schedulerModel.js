@@ -990,3 +990,28 @@ export function inferHabitTimeBands(observations = [], { minObservations = 3, re
   }
   return { band: null, bands: [], total, confident: false, inconsistent: true, counts };
 }
+
+export function applyLearnedRatioOverride(intent = null, { defaultSessionMinutes, breakMinutes } = {}) {
+  const current = normalizeSchedulerIntent(intent) || {};
+  const next = { ...current };
+  if (defaultSessionMinutes !== undefined) next.defaultSessionMinutes = Math.max(5, Math.min(SCHEDULER_DAY_MINUTES, Math.floor(Number(defaultSessionMinutes) || current.defaultSessionMinutes || SCHEDULER_DEFAULT_BLOCK_MINUTES)));
+  if (breakMinutes !== undefined) next.breakMinutes = Math.max(0, Math.min(240, Math.floor(Number(breakMinutes) || 0)));
+  if (current.learnedRatio) {
+    const focusMinutes = Math.max(5, Math.floor(Number(next.defaultSessionMinutes ?? current.learnedRatio.focusMinutes ?? 30)));
+    const brk = Math.max(0, Math.floor(Number(next.breakMinutes ?? current.learnedRatio.breakMinutes ?? 0)));
+    const changed = focusMinutes !== Number(current.learnedRatio.focusMinutes) || brk !== Number(current.learnedRatio.breakMinutes);
+    if (changed) {
+      next.learnedRatio = {
+        ...current.learnedRatio,
+        focusMinutes,
+        breakMinutes: brk,
+        samples: Math.max(1, Math.floor(Number(current.learnedRatio.samples) || 1)) + 1,
+        updatedAt: Date.now(),
+        autoApply: current.learnedRatio.autoApply === true
+      };
+    } else {
+      next.learnedRatio = { ...current.learnedRatio };
+    }
+  }
+  return next;
+}
