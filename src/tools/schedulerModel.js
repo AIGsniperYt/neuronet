@@ -56,7 +56,8 @@ export function normalizeSchedulerIntent(value) {
     const samples = Math.max(0, Math.floor(Number(value.learnedRatio.samples) || 0));
     const updatedAtRaw = Number(value.learnedRatio.updatedAt);
     const updatedAt = Number.isFinite(updatedAtRaw) && updatedAtRaw > 0 ? Math.floor(updatedAtRaw) : null;
-    if (focusMinutes > 0 && samples > 0) learnedRatio = { focusMinutes, breakMinutes: breakMinutesLearned, samples, updatedAt };
+    const autoApply = value.learnedRatio.autoApply === true;
+    if (focusMinutes > 0 && samples > 0) learnedRatio = { focusMinutes, breakMinutes: breakMinutesLearned, samples, updatedAt, autoApply };
   }
 
   return {
@@ -791,12 +792,11 @@ export function nextPomodoroPrompt({ intent = null, effortLevel = "", estimateMi
   const learnedBreak = Number(normalized.learnedRatio?.breakMinutes);
   const hasLearned = Number.isFinite(learnedFocus) && learnedFocus > 0 && Number.isFinite(learnedBreak) && learnedBreak >= 0;
   if (hasLearned) {
-    return {
-      mode: "reuse",
-      recommended,
-      suggested: { focusMinutes: Math.floor(learnedFocus), breakMinutes: Math.floor(learnedBreak), label: `${Math.floor(learnedFocus)}/${Math.floor(learnedBreak)}` },
-      learned: true
-    };
+    const suggested = { focusMinutes: Math.floor(learnedFocus), breakMinutes: Math.floor(learnedBreak), label: `${Math.floor(learnedFocus)}/${Math.floor(learnedBreak)}` };
+    if (normalized.learnedRatio?.autoApply === true) {
+      return { mode: "auto", recommended, suggested, learned: true };
+    }
+    return { mode: "reuse", recommended, suggested, learned: true };
   }
   return { mode: "confirm", recommended, suggested: recommended, learned: false };
 }

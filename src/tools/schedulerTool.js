@@ -521,9 +521,13 @@ export async function initSchedulerTool(deps, context = {}) {
     });
 
     const dateKey = normalizeSchedulerDateKey(block?.dateKey || occurrenceDateKey || state.todayKey) || state.todayKey;
-    const selKey = block ? `block:${block.id}:${block.startTime}:${block.durationMinutes}:${block.done ? 1 : 0}` : (ownerType === "commitment" ? `occ:${owner.id}:${occurrenceDateKey || state.todayKey}` : `task:${owner.id}`);
+    const identityKey = block ? `block:${block.id}` : (ownerType === "commitment" ? `occ:${owner.id}:${occurrenceDateKey || state.todayKey}` : `task:${owner.id}`);
+    const selKey = block ? `block:${block.id}:${block.startTime}:${block.durationMinutes}:${block.done ? 1 : 0}` : identityKey;
     const selectionChanged = state.inspectorKey !== selKey;
+    const identityChanged = state.inspectorIdentityKey !== identityKey;
     state.inspectorKey = selKey;
+    state.inspectorIdentityKey = identityKey;
+    if (identityChanged) hideSuggestionPreview();
     if (el.popoverDate && (selectionChanged || block)) el.popoverDate.value = dateKey;
     if (el.popoverStart && (selectionChanged || block)) el.popoverStart.value = block?.startTime || "09:00";
     if (el.popoverDuration && (selectionChanged || block)) el.popoverDuration.value = String(block?.durationMinutes || sessionMinutes);
@@ -1027,6 +1031,7 @@ export async function initSchedulerTool(deps, context = {}) {
   }
 
   function setView(view) {
+    hideSuggestionPreview();
     state.view = view === "plan" ? "plan" : "home";
     if (el.homeView) el.homeView.style.display = state.view === "home" ? "" : "none";
     if (el.planView) el.planView.style.display = state.view === "plan" ? "flex" : "none";
@@ -1334,7 +1339,22 @@ export async function initSchedulerTool(deps, context = {}) {
     const { ownerType, owner } = sel;
     const current = (owner && owner.schedulerIntent && typeof owner.schedulerIntent === "object") ? owner.schedulerIntent : {};
     const nextIntent = { ...current, ...patch };
-    // clean null/empty
+    // If user explicitly overrides session/break minutes and a learned ratio exists, update it deterministically.
+    if (current.learnedRatio && (Object.prototype.hasOwnProperty.call(patch, "defaultSessionMinutes") || Object.prototype.hasOwnProperty.call(patch, "breakMinutes"))) {
+      const focusMinutes = Math.max(5, Math.floor(Number(nextIntent.defaultSessionMinutes ?? current.learnedRatio.focusMinutes ?? 30)));
+      const breakMinutes = Math.max(0, Math.floor(Number(nextIntent.breakMinutes ?? current.learnedRatio.breakMinutes ?? 0)));
+      const changed = focusMinutes !== Number(current.learnedRatio.focusMinutes) || breakMinutes !== Number(current.learnedRatio.breakMinutes);
+      if (changed) {
+        nextIntent.learnedRatio = {
+          ...current.learnedRatio,
+          focusMinutes,
+          breakMinutes,
+          samples: Math.max(1, Math.floor(Number(current.learnedRatio.samples) || 1)) + 1,
+          updatedAt: Date.now(),
+          autoApply: current.learnedRatio.autoApply === true
+        };
+      }
+    }
     for (const k of Object.keys(nextIntent)) { if (nextIntent[k] === null || nextIntent[k] === undefined) delete nextIntent[k]; }
     try {
       await persistOwner(ownerType, { ...owner, schedulerIntent: nextIntent });
@@ -1439,21 +1459,25 @@ export async function initSchedulerTool(deps, context = {}) {
   async function ensurePomodoroRatioForOwner(ownerType, owner) {
     const prompt = nextPomodoroPrompt({ intent: owner?.schedulerIntent, effortLevel: owner?.effortLevel, estimateMinutes: owner?.estimateMinutes });
     const title = String(owner?.title || "this item").trim() || "this item";
+    if (prompt.mode === "auto") {
+      // Auto-apply learned ratio (no dialog). User can still override session/break inputs.
+      return { focusMinutes: prompt.suggested.focusMinutes, breakMinutes: prompt.suggested.breakMinutes, owner };
+    }
     if (prompt.mode === "reuse") {
       const ok = window.confirm(`Reuse ${prompt.suggested.label} for "${title}"?`);
       if (ok) {
-        const intent = { ...(owner.schedulerIntent || {}), defaultSessionMinutes: prompt.suggested.focusMinutes, breakMinutes: prompt.suggested.breakMinutes, learnedRatio: { focusMinutes: prompt.suggested.focusMinutes, breakMinutes: prompt.suggested.breakMinutes, samples: Math.max(1, Number(owner?.schedulerIntent?.learnedRatio?.samples || 1)), updatedAt: Date.now() } };
+        const intent = { ...(owner.schedulerIntent || {}), defaultSessionMinutes: prompt.suggested.focusMinutes, breakMinutes: prompt.suggested.breakMinutes, learnedRatio: { focusMinutes: prompt.suggested.focusMinutes, breakMinutes: prompt.suggested.breakMinutes, samples: Math.max(1, Number(owner?.schedulerIntent?.learnedRatio?.samples || 1)) + 1, updatedAt: Date.now(), autoApply: true } };
         const saved = await persistOwner(ownerType, { ...owner, schedulerIntent: intent });
-        pushSystemMessage({ text: `Using your saved ${prompt.suggested.label} rhythm for ${title}.`, dedupeKey: `scheduler-ratio-${saved.id}`, tone: "info", ttlMs: 9000 });
+        pushSystemMessage({ text: `I'll use ${prompt.suggested.label} for ${title} from now on. You can change it any time.`, dedupeKey: `scheduler-ratio-${saved.id}`, tone: "info", ttlMs: 9000 });
         return { focusMinutes: prompt.suggested.focusMinutes, breakMinutes: prompt.suggested.breakMinutes, owner: saved };
       }
       return { focusMinutes: Math.max(5, Math.floor(Number(el.sessionMinutes?.value) || prompt.recommended.focusMinutes)), breakMinutes: Math.max(0, Math.floor(Number(el.breakMinutes?.value) || prompt.recommended.breakMinutes)), owner };
     }
     const ok = window.confirm(`Use ${prompt.recommended.label} focus/break rhythm for "${title}"?`);
     if (ok) {
-      const intent = { ...(owner.schedulerIntent || {}), defaultSessionMinutes: prompt.recommended.focusMinutes, breakMinutes: prompt.recommended.breakMinutes, learnedRatio: { focusMinutes: prompt.recommended.focusMinutes, breakMinutes: prompt.recommended.breakMinutes, samples: 1, updatedAt: Date.now() } };
+      const intent = { ...(owner.schedulerIntent || {}), defaultSessionMinutes: prompt.recommended.focusMinutes, breakMinutes: prompt.recommended.breakMinutes, learnedRatio: { focusMinutes: prompt.recommended.focusMinutes, breakMinutes: prompt.recommended.breakMinutes, samples: 1, updatedAt: Date.now(), autoApply: false } };
       const saved = await persistOwner(ownerType, { ...owner, schedulerIntent: intent });
-      pushSystemMessage({ text: `Saved ${prompt.recommended.label} rhythm for ${title}. You can change it any time.`, dedupeKey: `scheduler-ratio-${saved.id}`, tone: "info", ttlMs: 9000 });
+      pushSystemMessage({ text: `Saved ${prompt.recommended.label} for ${title}. I'll ask once more before using it automatically.`, dedupeKey: `scheduler-ratio-${saved.id}`, tone: "info", ttlMs: 9000 });
       return { focusMinutes: prompt.recommended.focusMinutes, breakMinutes: prompt.recommended.breakMinutes, owner: saved };
     }
     return { focusMinutes: Math.max(5, Math.floor(Number(el.sessionMinutes?.value) || prompt.recommended.focusMinutes)), breakMinutes: Math.max(0, Math.floor(Number(el.breakMinutes?.value) || prompt.recommended.breakMinutes)), owner };
@@ -1490,7 +1514,8 @@ export async function initSchedulerTool(deps, context = {}) {
     breakMinutes = ratio.breakMinutes;
     if (el.sessionMinutes) el.sessionMinutes.value = String(sessionMinutes);
     if (el.breakMinutes) el.breakMinutes.value = String(breakMinutes);
-    const win = defaultWorkingWindow(nowMinutesLocal());
+    const isToday = dateKey === todayKeyLocal();
+    const win = isToday ? defaultWorkingWindow(nowMinutesLocal()) : { startMinutes: 8 * 60, endMinutes: 22 * 60 };
     const blocks = [];
     for (const t of state.tasks) for (const b of taskTodayBlocks(t, dateKey)) blocks.push(b);
     for (const c of (state.commitments || [])) for (const b of taskTodayBlocks(c, dateKey)) blocks.push(b);

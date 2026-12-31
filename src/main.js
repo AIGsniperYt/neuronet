@@ -3570,7 +3570,7 @@ async function confirmUnpin() {
 }
 
 // A localhost build is allowed to run on any port. The badge is the ownership
-// marker: it links the local copy back to the portfolio instead of pretending
+// marker: it links the local copy back to the homepage instead of pretending
 // to be the official deployment. This is deliberately not a security boundary;
 // the app is local-first and anyone running a copy can edit it.
 function installDevWatermark() {
@@ -3582,7 +3582,7 @@ function installDevWatermark() {
   watermark.rel = "noopener";
   watermark.textContent = "DEV BUILD · aigsniperyt.github.io";
   watermark.title = "Local development build. Portfolio: https://aigsniperyt.github.io/";
-  watermark.setAttribute("aria-label", "Local development build. Open the portfolio.");
+  watermark.setAttribute("aria-label", "Local development build. Open the homepage.");
   Object.assign(watermark.style, {
     position: "fixed",
     right: "10px",
