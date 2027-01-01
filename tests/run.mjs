@@ -19,6 +19,8 @@ import { run as runMemoryState } from "./memoryState.mjs";
 import { run as runTags } from "./tags.mjs";
 import { run as runTimer } from "./timer.mjs";
 import { run as runJournal } from "./journal.mjs";
+import { run as runJournalRepo } from "./journal-repo.test.mjs";
+import { run as runJournalDesktopClient } from "./journal-desktop-client.test.mjs";
 import { run as runTopics } from "./topics.mjs";
 import { run as runTopicMaintenance } from "./topicMaintenance.mjs";
 import { run as runScheduler } from "./scheduler.mjs";
@@ -56,6 +58,8 @@ async function main() {
     { name: "tags", fn: runTags },
     { name: "timer", fn: runTimer },
     { name: "journal", fn: runJournal },
+    { name: "journal-repo", fn: runJournalRepo },
+    { name: "journal-desktop-client", fn: runJournalDesktopClient },
     { name: "topics", fn: runTopics },
     { name: "topicMaintenance", fn: runTopicMaintenance },
     { name: "scheduler", fn: runScheduler },

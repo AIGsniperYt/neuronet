@@ -1,5 +1,6 @@
 #include "config.h"
 #include "nativeAuthBridge.h"
+#include "nativeFilesystemBridge.h"
 
 #include <QApplication>
 #include <QCommandLineOption>
@@ -362,6 +363,7 @@ public:
     explicit NeuroNetWindow(QWebEngineProfile *profile, const QUrl &homeUrl)
         : profile_(profile) {
         nativeAuthBridge_ = new NativeAuthBridge(this);
+        nativeFilesystemBridge_ = new NativeFilesystemBridge(this, this);
         setWindowTitle(QStringLiteral("NeuroNet"));
         setWindowIcon(QGuiApplication::windowIcon());
         resize(1320, 860);
@@ -404,6 +406,7 @@ private:
     void installNativeAuthBridge(QWebEnginePage *page) {
         auto *channel = new QWebChannel(page);
         channel->registerObject(QStringLiteral("neuronetNativeAuth"), nativeAuthBridge_);
+        channel->registerObject(QStringLiteral("neuronetNativeFilesystem"), nativeFilesystemBridge_);
         page->setWebChannel(channel);
 
         QWebEngineScript nativeMarker;
@@ -435,6 +438,10 @@ private:
                     new QWebChannel(qt.webChannelTransport, (channel) => {
                         window.neuronetNativeAuth = channel.objects.neuronetNativeAuth;
                         window.dispatchEvent(new Event("neuronet-native-auth-ready"));
+                        if (channel.objects.neuronetNativeFilesystem) {
+                            window.neuronetNativeFilesystem = channel.objects.neuronetNativeFilesystem;
+                            window.dispatchEvent(new Event("neuronet-native-filesystem-ready"));
+                        }
                     });
                 };
                 script.onerror = () => console.error("[NeuroNet] Could not load Qt WebChannel client.");
@@ -475,6 +482,7 @@ private:
 
     QWebEngineProfile *profile_;
     NativeAuthBridge *nativeAuthBridge_ = nullptr;
+    NativeFilesystemBridge *nativeFilesystemBridge_ = nullptr;
 };
 } // namespace
 

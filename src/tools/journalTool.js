@@ -1,40 +1,56 @@
 import { createEditor } from "../vendor/md-format/mdeditor.js";
+import { journalWordCount, pickJournalPrompt, toDateKey } from "./journalModel.js";
 import {
-  createJournalEntry,
-  filterJournals,
-  formatJournalDayLabel,
-  formatJournalTime,
-  groupJournalsByMonth,
-  journalDisplayTitle,
-  journalSnippet,
-  journalWordCount,
-  pickJournalPrompt,
-  toDateKey,
-  touchJournalEntry
-} from "./journalModel.js";
+  HOME_ONBOARDING_COPY,
+  deriveDisplayLabel,
+  normalizeSafeRelativePath,
+  parseRepoStructure,
+  shouldSkipWrite,
+  toDailyEntryPath
+} from "./journalRepo.js";
+import {
+  JOURNAL_MODES,
+  callBridge,
+  resolveJournalMode,
+  waitForNativeFilesystemBridge
+} from "./journalDesktopClient.js";
 
-// STUB: this tool persists through the journal accessors in src/db.js
-// (IndexedDB today). The planned storage overhaul moves personal reflections to
-// the PC/file system — replace that persistence layer, keep this writing
-// experience intact.
+const SCRATCHPAD_ID = "scratchpad";
+const SAVE_DEBOUNCE_MS = 450;
 
-export async function initJournalTool(deps = {}, context = {}) {
-  const { getAllJournals, getJournal, addJournal, deleteJournal, escapeHtml, dialog, toast } = deps;
+export async function initJournalTool(deps = {}) {
+  const { getJournal, addJournal, escapeHtml, dialog, toast } = deps;
   const $ = (id) => document.getElementById(id);
   const toolRoot = $("journalTool");
   if (!toolRoot) return;
 
   const el = {
-    list: $("journalList"),
-    listMeta: $("journalListMeta"),
-    search: $("journalSearch"),
-    insightFilter: $("journalInsightFilter"),
+    subtitle: $("journalSubtitle"),
+    modeBadge: $("journalModeBadge"),
+    homeBtn: $("journalHomeBtn"),
     newBtn: $("journalNewBtn"),
-    title: $("journalTitle"),
+    onboarding: $("journalOnboarding"),
+    onboardingTitle: $("journalOnboardingTitle"),
+    onboardingSummary: $("journalOnboardingSummary"),
+    onboardingBullets: $("journalOnboardingBullets"),
+    onboardingChooseBtn: $("journalOnboardingChooseBtn"),
+    onboardingScratchpadBtn: $("journalOnboardingScratchpadBtn"),
+    body: $("journalBody"),
+    listPane: $("journalListPane"),
+    search: $("journalSearch"),
+    refreshBtn: $("journalRefreshBtn"),
+    newNoteBtn: $("journalNewNoteBtn"),
+    newFolderBtn: $("journalNewFolderBtn"),
+    listMeta: $("journalListMeta"),
+    list: $("journalList"),
     when: $("journalWhen"),
     stats: $("journalStats"),
-    insightBtn: $("journalInsightBtn"),
-    deleteBtn: $("journalDeleteBtn"),
+    renameBtn: $("journalRenameBtn"),
+    clearScratchpadBtn: $("journalClearScratchpadBtn"),
+    disconnectBtn: $("journalDisconnectBtn"),
+    conflict: $("journalConflict"),
+    conflictReloadBtn: $("journalConflictReloadBtn"),
+    conflictOverwriteBtn: $("journalConflictOverwriteBtn"),
     prompt: $("journalPrompt"),
     promptText: $("journalPromptText"),
     promptUse: $("journalPromptUse"),
@@ -42,21 +58,29 @@ export async function initJournalTool(deps = {}, context = {}) {
     promptDismiss: $("journalPromptDismiss"),
     promptToggle: $("journalPromptToggle"),
     editorHost: $("journalEditorHost"),
-    status: $("journalStatus")
+    status: $("journalStatus"),
+    modeNote: $("journalModeNote")
   };
 
-  let entries = [];
-  let currentId = null;
+  let bridge = null;
+  let homeInfo = null;
+  let mode = JOURNAL_MODES.BROWSER_SCRATCHPAD;
+  let repoFiles = [];
+  let currentPath = null;
+  let currentBaseline = null; // { path, content, hash, size, mtimeMs }
+  let conflictPending = false;
   let editor = null;
   let saveTimer = null;
   let statusTimer = null;
   let disposed = false;
+  let dirty = false;
+  let saving = false;
+  let saveQueued = false;
+  let query = "";
   let promptSeed = Date.now();
   let promptDismissed = false;
-  let saving = false;
-  let dirty = false;
-  let insightOnly = false;
-  let query = "";
+  let scratchpadRecord = null;
+  let suppressEditorChange = false;
 
   function esc(value) {
     if (typeof escapeHtml === "function") return escapeHtml(value);
@@ -74,275 +98,476 @@ export async function initJournalTool(deps = {}, context = {}) {
     if (!sticky && text) {
       statusTimer = setTimeout(() => {
         if (el.status && el.status.textContent === text) el.status.textContent = "";
-      }, 2200);
+      }, 2400);
     }
   }
 
-  function currentEntry() {
-    return entries.find((entry) => entry.id === currentId) || null;
+  function showConflict(show) {
+    conflictPending = !!show;
+    if (el.conflict) el.conflict.hidden = !conflictPending;
   }
 
-  function sortLocal() {
-    entries.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
-  }
-
-  function syncListMeta(filteredCount) {
-    if (!el.listMeta) return;
-    const total = entries.length;
-    const insights = entries.filter((entry) => entry.insight).length;
-    if (!total) {
-      el.listMeta.textContent = "Nothing here yet.";
-      return;
+  function promptTextInput(title, message, defaultValue = "") {
+    if (dialog && typeof dialog.prompt === "function") {
+      return dialog.prompt(message, defaultValue, title);
     }
-    const parts = [`${total} ${total === 1 ? "entry" : "entries"}`];
-    if (insights) parts.push(`${insights} ${insights === 1 ? "insight" : "insights"}`);
-    if (query || insightOnly) parts.push(`${filteredCount} shown`);
-    el.listMeta.textContent = parts.join(" · ");
+    if (typeof window !== "undefined" && typeof window.prompt === "function") {
+      return Promise.resolve(window.prompt(message, defaultValue));
+    }
+    return Promise.resolve(null);
   }
 
-  function renderList() {
+  function setEditorValue(markdown) {
+    suppressEditorChange = true;
+    try { editor?.setMarkdown(String(markdown ?? "")); }
+    catch { /* editor unavailable */ }
+    finally { suppressEditorChange = false; }
+  }
+
+  function readEditorValue() {
+    if (!editor) return "";
+    try {
+      return typeof editor.getMarkdown === "function" ? editor.getMarkdown() : (editor.flush?.() || "");
+    } catch {
+      return "";
+    }
+  }
+
+  function renderStats(bodyText = "") {
+    if (!el.stats) return;
+    const words = journalWordCount({ title: "", body: bodyText });
+    const bits = [];
+    if (words > 0) bits.push(`${words} ${words === 1 ? "word" : "words"}`);
+    if (dirty) bits.push("Unsaved");
+    el.stats.textContent = bits.join(" · ");
+  }
+
+  function renderPrompt() {
+    if (!el.prompt || !el.promptText) return;
+    el.promptText.textContent = pickJournalPrompt(promptSeed);
+    el.prompt.hidden = !promptDismissed ? true : false;
+  }
+
+  function applyModeChrome() {
+    toolRoot.dataset.mode = mode;
+    const isDesktopFs = mode === JOURNAL_MODES.DESKTOP_FILESYSTEM;
+    const isOnboarding = mode === JOURNAL_MODES.DESKTOP_ONBOARDING;
+    const isScratchpad = mode === JOURNAL_MODES.BROWSER_SCRATCHPAD;
+
+    if (el.onboarding) el.onboarding.hidden = !isOnboarding;
+    if (el.body) el.body.hidden = isOnboarding;
+    if (el.listPane) el.listPane.hidden = !isDesktopFs;
+
+    if (el.homeBtn) el.homeBtn.hidden = !bridge || isOnboarding;
+    if (el.newBtn) el.newBtn.hidden = !isDesktopFs;
+    if (el.renameBtn) el.renameBtn.hidden = !isDesktopFs || !currentPath;
+    if (el.disconnectBtn) el.disconnectBtn.hidden = !isDesktopFs;
+    if (el.clearScratchpadBtn) el.clearScratchpadBtn.hidden = !isScratchpad;
+
+    if (el.modeBadge) {
+      el.modeBadge.textContent = isDesktopFs
+        ? "Desktop · Local folder"
+        : isOnboarding
+          ? "Desktop · Setup"
+          : "Browser · Scratchpad";
+    }
+    if (el.subtitle) {
+      el.subtitle.textContent = isDesktopFs
+        ? "Writing directly to Markdown files in your chosen home folder. Nothing in this folder is uploaded to the cloud."
+        : isOnboarding
+          ? "Choose a local home folder to manage your Markdown journal, or start writing in the scratchpad."
+          : "One portable scratchpad note for quick writing on the go.";
+    }
+    if (el.modeNote) {
+      if (isDesktopFs) {
+        const homePath = homeInfo?.homePath || "";
+        el.modeNote.textContent = homePath
+          ? `Local home: ${homePath} · .git/ untouched · never synced to cloud.`
+          : "Local home folder · .git/ untouched · never synced to cloud.";
+      } else {
+        el.modeNote.textContent = bridge
+          ? "Scratchpad mode (no home folder selected). Choose a home folder anytime to switch to local Markdown files."
+          : "Browser scratchpad · one note stored locally (copy to your desktop journal when home). Full filesystem journals require the desktop app.";
+      }
+    }
+  }
+
+  function populateOnboarding() {
+    if (el.onboardingTitle) el.onboardingTitle.textContent = HOME_ONBOARDING_COPY.title;
+    if (el.onboardingSummary) el.onboardingSummary.textContent = HOME_ONBOARDING_COPY.summary;
+    if (el.onboardingBullets) {
+      el.onboardingBullets.innerHTML = HOME_ONBOARDING_COPY.bullets
+        .map((line) => `<li>${esc(line)}</li>`)
+        .join("");
+    }
+  }
+
+  // ---------- Desktop filesystem helpers ----------
+
+  function renderFileList() {
     if (!el.list) return;
-    const filtered = filterJournals(entries, { query, insightOnly });
-    syncListMeta(filtered.length);
+    const paths = repoFiles.map((f) => f.path);
+    const structure = parseRepoStructure(paths);
+    const q = query.trim().toLowerCase();
+    const match = (item) => !q || item.path.toLowerCase().includes(q);
 
-    if (!filtered.length) {
-      const msg = entries.length
-        ? "No entries match what you're looking for."
-        : "This is your space. Write anything — a realisation, a question, a thought you don't want to lose.";
-      el.list.innerHTML = `<div class="journal-empty-list">${esc(msg)}</div>`;
+    const sections = [];
+    const daily = structure.dailyEntries.filter(match);
+    if (daily.length) sections.push({ label: "Daily entries", items: daily });
+
+    const inbox = structure.inboxCaptures.filter(match);
+    if (inbox.length) sections.push({ label: "Inbox / captures", items: inbox });
+
+    const rootNotes = structure.rootNotes.filter(match);
+    if (rootNotes.length) sections.push({ label: "Root notes", items: rootNotes });
+
+    for (const folder of Object.keys(structure.folderNotes).sort()) {
+      const items = structure.folderNotes[folder].filter(match);
+      if (items.length) sections.push({ label: folder, items });
+    }
+
+    const total = paths.length;
+    if (el.listMeta) {
+      const shown = sections.reduce((n, s) => n + s.items.length, 0);
+      el.listMeta.textContent = total
+        ? (q ? `${shown} of ${total} files` : `${total} Markdown ${total === 1 ? "file" : "files"}`)
+        : "No Markdown files yet. Click New entry to start today's file.";
+    }
+
+    if (!sections.length) {
+      el.list.innerHTML = `<div class="journal-empty-list">${esc(
+        total ? "No files match your search." : "Press New entry to create today's dated file."
+      )}</div>`;
       return;
     }
 
-    const groups = groupJournalsByMonth(filtered);
-    const today = toDateKey(Date.now());
-    el.list.innerHTML = groups.map((group) => `
+    el.list.innerHTML = sections.map((section) => `
       <div class="journal-group">
-        <div class="journal-month">${esc(group.label)}</div>
-        ${group.entries.map((entry) => {
-          const active = entry.id === currentId ? " active" : "";
-          const day = formatJournalDayLabel(entry.dateKey, today);
-          const time = formatJournalTime(entry.updatedAt || entry.createdAt);
-          const meta = [day, time, `${journalWordCount(entry)} words`].filter(Boolean).join(" · ");
+        <div class="journal-month">${esc(section.label)}</div>
+        ${section.items.map((item) => {
+          const active = item.path === currentPath;
+          const label = deriveDisplayLabel(item.path, "");
           return `
-            <button type="button" class="journal-item${active}" data-entry-id="${esc(entry.id)}">
-              <div class="journal-item-top">
-                <span class="journal-item-title">${esc(journalDisplayTitle(entry))}</span>
-                ${entry.insight ? '<span class="journal-item-star" title="Marked insight"><i class="fa-solid fa-star" aria-hidden="true"></i></span>' : ""}
-              </div>
-              <div class="journal-item-snippet">${esc(journalSnippet(entry))}</div>
-              <div class="journal-item-meta">${esc(meta)}</div>
+            <button type="button" class="journal-item${active ? " active" : ""}" data-path="${esc(item.path)}">
+              <div class="journal-item-title">${esc(label)}</div>
+              <div class="journal-item-meta">${esc(item.path)}</div>
             </button>
           `;
         }).join("")}
       </div>
     `).join("");
+
+    el.list.querySelectorAll(".journal-item").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const path = btn.dataset.path;
+        if (path && path !== currentPath) {
+          openDesktopFile(path).catch(() => {});
+        }
+      });
+    });
   }
 
-  function renderEditorMeta(entry) {
-    if (!entry) return;
-    const date = new Date(Number(entry.createdAt) || Date.now());
-    const dayLabel = formatJournalDayLabel(entry.dateKey, toDateKey(Date.now()));
-    const timeLabel = date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-    if (el.when) el.when.textContent = `${dayLabel} · ${timeLabel}`;
-    const words = journalWordCount(entry);
-    const updated = Number(entry.updatedAt) || Number(entry.createdAt) || 0;
-    const savedLabel = updated ? ` · saved ${formatJournalTime(updated)}` : "";
-    if (el.stats) el.stats.textContent = `${words} ${words === 1 ? "word" : "words"}${savedLabel}`;
-    if (el.insightBtn) {
-      const marked = entry.insight === true;
-      el.insightBtn.setAttribute("aria-pressed", String(marked));
-      el.insightBtn.classList.toggle("marked", marked);
-      el.insightBtn.title = marked ? "Insight marked" : "Mark as an insight worth revisiting";
-      // fa-regular webfont isn't vendored; render a solid star and style the
-      // unmarked state as an outline via CSS so it works everywhere.
-      el.insightBtn.innerHTML = `<i class="fa-solid fa-star" aria-hidden="true"></i>`;
-    }
-  }
-
-  function renderPrompt(_entry) {
-    // Prompts are opt-in: introspective writing doesn't need a nudge by default.
-    if (!el.prompt) return;
-    const show = !promptDismissed && el.prompt.dataset.open === "true";
-    el.prompt.hidden = !show;
-    if (show && el.promptText) {
-      el.promptText.textContent = pickJournalPrompt(promptSeed);
-    }
-  }
-
-  function loadEntryIntoEditor(entry) {
-    if (!entry) return;
-    if (el.title) el.title.value = entry.title || "";
-    if (editor) {
-      try { editor.setMarkdown(entry.body || ""); } catch { /* editor unavailable */ }
-    }
-    renderEditorMeta(entry);
-    renderPrompt(entry);
-  }
-
-  async function selectEntry(id, { focusEditor = false } = {}) {
-    if (!id || id === currentId) {
-      if (focusEditor) editor?.focus?.();
+  async function refreshFileList() {
+    if (!bridge || mode !== JOURNAL_MODES.DESKTOP_FILESYSTEM) return;
+    const res = await callBridge(bridge, "listMarkdownFiles");
+    if (!res?.ok) {
+      setStatus(res?.error || "Could not list home folder.", { sticky: true });
       return;
     }
-    await flushSave();
-    currentId = id;
-    const entry = currentEntry();
-    if (!entry) return;
-    promptDismissed = false;
-    if (el.prompt) el.prompt.dataset.open = "false";
-    loadEntryIntoEditor(entry);
-    renderList();
-    if (focusEditor) {
-      requestAnimationFrame(() => {
-        if (el.title && !String(entry.title || "").trim() && !String(entry.body || "").trim()) el.title.focus();
-        else editor?.focus?.();
-      });
-    }
+    repoFiles = Array.isArray(res.files) ? res.files : [];
+    renderFileList();
   }
 
-  async function persistEntry(entry, { silent = false } = {}) {
-    if (!entry) return;
+  async function flushDesktopSave({ force = false } = {}) {
+    if (!bridge || mode !== JOURNAL_MODES.DESKTOP_FILESYSTEM || !currentPath) return true;
+    if (conflictPending && !force) return false;
+    const next = readEditorValue();
+    if (!force && currentBaseline && shouldSkipWrite(currentBaseline.content, next)) {
+      dirty = false;
+      renderStats(next);
+      return true;
+    }
+    if (saving) {
+      saveQueued = true;
+      return false;
+    }
     saving = true;
     try {
-      const saved = await addJournal(entry);
-      const idx = entries.findIndex((item) => item.id === saved.id);
-      if (idx >= 0) entries[idx] = saved; else entries.unshift(saved);
-      sortLocal();
-      dirty = false;
-      if (!silent) setStatus("Saved");
-      if (currentId === saved.id) {
-        renderEditorMeta(saved);
-        renderPrompt(saved);
+      let expectedHash = currentBaseline?.hash || "";
+      if (force) {
+        const latest = await callBridge(bridge, "readFile", currentPath);
+        if (latest?.ok && latest.hash) expectedHash = latest.hash;
       }
-      renderList();
-      return saved;
-    } catch (error) {
-      console.error("Could not save journal entry", error);
-      setStatus("Couldn't save — your words are still here.");
-      throw error;
+      const res = await callBridge(bridge, "writeFileAtomic", currentPath, next, expectedHash, false);
+      if (!res?.ok) {
+        if (res?.conflict) {
+          showConflict(true);
+          setStatus("External edit detected — choose Reload or Keep mine.", { sticky: true });
+          return false;
+        }
+        setStatus(res?.error || "Save failed. Your text is safe in the editor.", { sticky: true });
+        return false;
+      }
+      currentBaseline = {
+        path: currentPath,
+        content: next,
+        hash: res.hash,
+        size: res.size,
+        mtimeMs: res.mtimeMs
+      };
+      dirty = readEditorValue() !== next;
+      showConflict(false);
+      renderStats(readEditorValue());
+      setStatus("Saved");
+      await refreshFileList();
+      return true;
     } finally {
       saving = false;
+      if (saveQueued && !disposed && !conflictPending) {
+        saveQueued = false;
+        flushDesktopSave().catch(() => {});
+      }
     }
   }
 
-  function readEditorState() {
-    const entry = currentEntry();
-    if (!entry) return null;
-    const body = editor ? (typeof editor.getMarkdown === "function" ? editor.getMarkdown() : editor.flush?.() || "") : (entry.body || "");
-    const title = el.title ? el.title.value : (entry.title || "");
-    return touchJournalEntry(entry, { title, body }, Date.now());
-  }
-
-  function scheduleSave() {
-    dirty = true;
-    if (saveTimer) clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      saveTimer = null;
-      const next = readEditorState();
-      if (next) persistEntry(next, { silent: true }).catch(() => {});
-    }, 450);
-  }
-
-  async function flushSave() {
+  async function openDesktopFile(relPath, { forceDiscard = false } = {}) {
     if (saveTimer) {
       clearTimeout(saveTimer);
       saveTimer = null;
     }
-    if (!dirty) return;
-    const next = readEditorState();
-    if (next) await persistEntry(next, { silent: true }).catch(() => {});
+    if (!forceDiscard && currentPath && (dirty || conflictPending)) {
+      const ok = await flushDesktopSave();
+      if (!ok) {
+        setStatus("Save or resolve the conflict before switching files.", { sticky: true });
+        return false;
+      }
+    }
+    const res = await callBridge(bridge, "readFile", relPath);
+    if (!res?.ok) {
+      setStatus(res?.error || `Could not open ${relPath}.`, { sticky: true });
+      return false;
+    }
+    currentPath = res.path;
+    currentBaseline = {
+      path: res.path,
+      content: res.content,
+      hash: res.hash,
+      size: res.size,
+      mtimeMs: res.mtimeMs
+    };
+    dirty = false;
+    showConflict(false);
+    setEditorValue(res.content);
+    if (el.when) el.when.textContent = res.path;
+    renderStats(res.content);
+    applyModeChrome();
+    renderFileList();
+    return true;
   }
 
-  async function createNewEntry({ focus = true } = {}) {
-    await flushSave();
-    let entry;
-    try {
-      entry = await persistEntry(createJournalEntry({}, Date.now()), { silent: true });
-    } catch {
-      entry = createJournalEntry({}, Date.now());
-      entries = [entry, ...entries.filter((item) => item.id !== entry.id)];
-      sortLocal();
-      setStatus("Saved on this device once storage is ready (try closing other NeuroNet tabs and refreshing).", { sticky: true });
+  async function openOrCreateTodayEntry() {
+    if (currentPath && (dirty || conflictPending)) {
+      const saved = await flushDesktopSave();
+      if (!saved) {
+        setStatus("Save or resolve the conflict before opening today's entry.", { sticky: true });
+        return;
+      }
     }
-    promptSeed = Date.now();
-    promptDismissed = false;
-    if (el.prompt) el.prompt.dataset.open = "false";
-    currentId = entry.id;
-    loadEntryIntoEditor(entry);
-    renderList();
-    if (focus) {
-      requestAnimationFrame(() => el.title?.focus());
-    }
-    if (el.status?.textContent !== "Saved on this device once storage is ready (try closing other NeuroNet tabs and refreshing).") {
-      setStatus("New page");
-    }
-    return entry;
-  }
-
-  async function deleteCurrentEntry() {
-    const entry = currentEntry();
-    if (!entry) return;
-    const label = journalDisplayTitle(entry);
-    const confirmed = dialog?.confirm
-      ? await dialog.confirm(`Delete "${label}"? This can't be undone.`, "Delete", "danger")
-      : window.confirm(`Delete "${label}"?`);
-    if (!confirmed) return;
-    await flushSave();
-    try { await deleteJournal(entry.id); } catch { /* entry may be session-only if storage was unavailable */ }
-    entries = entries.filter((item) => item.id !== entry.id);
-    if (!entries.length) {
-      await createNewEntry({ focus: true });
+    const todayPath = toDailyEntryPath(toDateKey(Date.now()));
+    const readRes = await callBridge(bridge, "readFile", todayPath);
+    if (readRes?.ok) {
+      const opened = await openDesktopFile(todayPath);
+      if (opened) setStatus("Opened today's entry");
       return;
     }
-    currentId = null;
-    await selectEntry(entries[0].id, { focusEditor: false });
-    setStatus("Entry deleted");
-    if (typeof toast === "function") toast("Entry deleted.");
+    const writeRes = await callBridge(bridge, "writeFileAtomic", todayPath, "", "", true);
+    if (!writeRes?.ok) {
+      if (writeRes?.exists) {
+        const opened = await openDesktopFile(todayPath);
+        if (opened) setStatus("Opened today's entry");
+        return;
+      }
+      setStatus(writeRes?.error || "Could not create today's entry.", { sticky: true });
+      return;
+    }
+    await refreshFileList();
+    const opened = await openDesktopFile(todayPath);
+    if (opened) setStatus("Created today's entry");
   }
 
-  function applySearch() {
-    query = el.search ? el.search.value : "";
-    renderList();
+  async function createNewNote() {
+    const raw = await promptTextInput("New note", "Relative Markdown path (e.g. vms/02-01-2027-cardiology.md):", "notes/untitled.md");
+    if (!raw) return;
+    const withExt = raw.trim().toLowerCase().endsWith(".md") ? raw.trim() : `${raw.trim()}.md`;
+    const norm = normalizeSafeRelativePath(withExt);
+    if (!norm) {
+      setStatus("Invalid path. Use a relative path inside your home folder.", { sticky: true });
+      return;
+    }
+    const existing = await callBridge(bridge, "readFile", norm);
+    if (existing?.ok) {
+      await openDesktopFile(norm);
+      return;
+    }
+    const res = await callBridge(bridge, "writeFileAtomic", norm, "", "", true);
+    if (!res?.ok) {
+      if (res?.exists) {
+        await openDesktopFile(norm);
+        return;
+      }
+      setStatus(res?.error || "Could not create note.", { sticky: true });
+      return;
+    }
+    await refreshFileList();
+    await openDesktopFile(norm);
   }
 
-  function toggleInsightFilter() {
-    insightOnly = !insightOnly;
-    if (el.insightFilter) el.insightFilter.setAttribute("aria-pressed", String(insightOnly));
-    renderList();
+  async function createNewFolder() {
+    const raw = await promptTextInput("New folder", "Folder path inside your home folder:", "");
+    if (!raw) return;
+    const norm = normalizeSafeRelativePath(raw.trim());
+    if (!norm) {
+      setStatus("Invalid folder path.", { sticky: true });
+      return;
+    }
+    const res = await callBridge(bridge, "createFolder", norm);
+    if (!res?.ok) {
+      setStatus(res?.error || "Could not create folder.", { sticky: true });
+      return;
+    }
+    setStatus(`Created folder ${norm}`);
+    toast?.(`Created folder ${norm}`);
   }
 
-  async function toggleInsightMark() {
-    const entry = currentEntry();
-    if (!entry) return;
-    const next = touchJournalEntry(entry, { insight: !entry.insight }, Date.now());
-    try {
-      await persistEntry(next, { silent: true });
-    } catch {
-      // Status already set by persistEntry; keep local state in sync.
-      const idx = entries.findIndex((item) => item.id === next.id);
-      if (idx >= 0) entries[idx] = next; else entries.unshift(next);
+  async function renameCurrentFile() {
+    if (!currentPath) return;
+    const raw = await promptTextInput("Rename file", "New relative path:", currentPath);
+    if (!raw) return;
+    const withExt = raw.trim().toLowerCase().endsWith(".md") ? raw.trim() : `${raw.trim()}.md`;
+    const norm = normalizeSafeRelativePath(withExt);
+    if (!norm || norm === currentPath) return;
+    if (dirty || conflictPending) {
+      const saved = await flushDesktopSave();
+      if (!saved) {
+        setStatus("Save or resolve the conflict before renaming.", { sticky: true });
+        return;
+      }
+    }
+    const res = await callBridge(bridge, "renameEntry", currentPath, norm);
+    if (!res?.ok) {
+      setStatus(res?.error || "Could not rename file.", { sticky: true });
+      return;
+    }
+    currentPath = res.newPath;
+    if (currentBaseline) currentBaseline.path = currentPath;
+    if (el.when) el.when.textContent = currentPath;
+    await refreshFileList();
+    setStatus(`Renamed to ${currentPath}`);
+  }
+
+  // ---------- Browser / Scratchpad helpers ----------
+
+  async function loadScratchpad() {
+    let record = null;
+    if (typeof getJournal === "function") {
+      try { record = await getJournal(SCRATCHPAD_ID); } catch { record = null; }
+    }
+    const now = Date.now();
+    scratchpadRecord = record || {
+      id: SCRATCHPAD_ID,
+      type: "journal",
+      title: "Scratchpad",
+      body: "",
+      insight: false,
+      createdAt: now,
+      updatedAt: now,
+      dateKey: toDateKey(now)
+    };
+    dirty = false;
+    showConflict(false);
+    setEditorValue(scratchpadRecord.body || "");
+    if (el.when) el.when.textContent = "Scratchpad";
+    renderStats(scratchpadRecord.body || "");
+  }
+
+  async function flushScratchpadSave() {
+    if (mode !== JOURNAL_MODES.BROWSER_SCRATCHPAD) return true;
+    const body = readEditorValue();
+    if (scratchpadRecord && scratchpadRecord.body === body) {
       dirty = false;
-      renderEditorMeta(next);
-      renderList();
+      renderStats(body);
+      return true;
+    }
+    const now = Date.now();
+    const next = {
+      ...(scratchpadRecord || { id: SCRATCHPAD_ID, type: "journal", title: "Scratchpad", insight: false, createdAt: now }),
+      body,
+      updatedAt: now,
+      dateKey: toDateKey(now)
+    };
+    if (typeof addJournal === "function") {
+      try {
+        await addJournal(next);
+        scratchpadRecord = next;
+        dirty = readEditorValue() !== body;
+        renderStats(readEditorValue());
+        setStatus("Saved locally");
+        return true;
+      } catch {
+        dirty = true;
+        setStatus("Could not save scratchpad.", { sticky: true });
+        return false;
+      }
+    }
+    scratchpadRecord = next;
+    dirty = false;
+    renderStats(body);
+    setStatus("Session only (no storage)");
+    return true;
+  }
+
+  function scheduleSave() {
+    dirty = true;
+    renderStats(readEditorValue());
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      saveTimer = null;
+      if (mode === JOURNAL_MODES.DESKTOP_FILESYSTEM) flushDesktopSave().catch(() => {});
+      else if (mode === JOURNAL_MODES.BROWSER_SCRATCHPAD) flushScratchpadSave().catch(() => {});
+    }, SAVE_DEBOUNCE_MS);
+  }
+
+  async function chooseHomeFolder() {
+    if (!bridge) return;
+    if (mode === JOURNAL_MODES.DESKTOP_FILESYSTEM && currentPath && (dirty || conflictPending)) {
+      const saved = await flushDesktopSave();
+      if (!saved) {
+        setStatus("Save or resolve the conflict before changing home folders.", { sticky: true });
+        return;
+      }
+    }
+    const res = await callBridge(bridge, "chooseHomeFolder");
+    if (!res?.ok) {
+      setStatus(res?.error || "Could not select folder.", { sticky: true });
+      return;
+    }
+    if (res.cancelled) return;
+    homeInfo = await callBridge(bridge, "getHomeInfo");
+    mode = resolveJournalMode({ bridge, homeInfo });
+    applyModeChrome();
+    if (mode === JOURNAL_MODES.DESKTOP_FILESYSTEM) {
+      await refreshFileList();
+      if (repoFiles.length) {
+        const structure = parseRepoStructure(repoFiles.map((f) => f.path));
+        const first = structure.dailyEntries[0]?.path || repoFiles[0].path;
+        await openDesktopFile(first);
+      } else {
+        await openOrCreateTodayEntry();
+      }
     }
   }
 
-  function usePrompt() {
-    const entry = currentEntry();
-    if (!entry || !el.promptText) return;
-    const prompt = el.promptText.textContent || "";
-    if (!prompt) return;
-    const body = editor ? (editor.getMarkdown?.() || "") : (entry.body || "");
-    const prefix = body.trim() ? `${body.replace(/\s*$/, "")}\n\n` : "";
-    const nextBody = `${prefix}${prompt}\n\n`;
-    try { editor?.setMarkdown(nextBody); } catch { /* ignore */ }
-    promptDismissed = true;
-    renderPrompt(entry);
-    scheduleSave();
-    requestAnimationFrame(() => editor?.focus?.());
-  }
-
-  // ---------- wire up ----------
+  // ---------- Wire editor & controls ----------
 
   editor = createEditor(el.editorHost, {
     value: "",
@@ -351,99 +576,126 @@ export async function initJournalTool(deps = {}, context = {}) {
     placeholder: "Write what's on your mind."
   });
   editor.onChange(() => {
+    if (suppressEditorChange) return;
     scheduleSave();
-    const entry = readEditorState();
-    if (entry) {
-      renderEditorMeta(entry);
-      renderPrompt(entry);
-    }
   });
 
-  el.newBtn?.addEventListener("click", () => createNewEntry({ focus: true }));
-  el.search?.addEventListener("input", applySearch);
-  el.insightFilter?.addEventListener("click", toggleInsightFilter);
-  el.insightBtn?.addEventListener("click", () => toggleInsightMark().catch(() => {}));
-  el.deleteBtn?.addEventListener("click", () => deleteCurrentEntry().catch(() => {}));
-  el.title?.addEventListener("input", () => {
-    scheduleSave();
-    const entry = readEditorState();
-    if (entry) { renderEditorMeta(entry); renderPrompt(entry); renderList(); }
+  populateOnboarding();
+
+  el.onboardingChooseBtn?.addEventListener("click", () => chooseHomeFolder().catch(() => {}));
+  el.onboardingScratchpadBtn?.addEventListener("click", async () => {
+    mode = JOURNAL_MODES.BROWSER_SCRATCHPAD;
+    applyModeChrome();
+    await loadScratchpad();
   });
-  el.promptUse?.addEventListener("click", usePrompt);
-  el.promptShuffle?.addEventListener("click", () => {
-    promptSeed += 1;
-    const entry = currentEntry();
-    if (entry) renderPrompt(entry);
+  el.homeBtn?.addEventListener("click", () => chooseHomeFolder().catch(() => {}));
+  el.disconnectBtn?.addEventListener("click", async () => {
+    if (!bridge) return;
+    if (currentPath && (dirty || conflictPending)) {
+      const saved = await flushDesktopSave();
+      if (!saved) {
+        setStatus("Save or resolve the conflict before disconnecting.", { sticky: true });
+        return;
+      }
+    }
+    await callBridge(bridge, "clearHomeFolder");
+    homeInfo = await callBridge(bridge, "getHomeInfo");
+    repoFiles = [];
+    currentPath = null;
+    currentBaseline = null;
+    mode = JOURNAL_MODES.DESKTOP_ONBOARDING;
+    applyModeChrome();
   });
-  el.promptDismiss?.addEventListener("click", () => {
-    if (el.prompt) el.prompt.dataset.open = "false";
-    promptDismissed = true;
-    renderPrompt(currentEntry());
+  el.newBtn?.addEventListener("click", () => openOrCreateTodayEntry().catch(() => {}));
+  el.newNoteBtn?.addEventListener("click", () => createNewNote().catch(() => {}));
+  el.newFolderBtn?.addEventListener("click", () => createNewFolder().catch(() => {}));
+  el.refreshBtn?.addEventListener("click", () => refreshFileList().catch(() => {}));
+  el.renameBtn?.addEventListener("click", () => renameCurrentFile().catch(() => {}));
+  el.search?.addEventListener("input", () => {
+    query = el.search.value || "";
+    renderFileList();
+  });
+  el.conflictReloadBtn?.addEventListener("click", () => {
+    if (currentPath) openDesktopFile(currentPath, { forceDiscard: true }).catch(() => {});
+  });
+  el.conflictOverwriteBtn?.addEventListener("click", () => {
+    flushDesktopSave({ force: true }).catch(() => {});
+  });
+  el.clearScratchpadBtn?.addEventListener("click", async () => {
+    const current = readEditorValue();
+    if (current.trim()) {
+      const ok = dialog && typeof dialog.confirm === "function"
+        ? await dialog.confirm("Clear all text in the scratchpad?", "Clear scratchpad")
+        : (typeof window !== "undefined" && typeof window.confirm === "function"
+          ? window.confirm("Clear all text in the scratchpad?")
+          : true);
+      if (!ok) return;
+    }
+    setEditorValue("");
+    await flushScratchpadSave();
+    setStatus("Scratchpad cleared");
   });
   el.promptToggle?.addEventListener("click", () => {
-    promptDismissed = false;
+    promptDismissed = !promptDismissed;
+    renderPrompt();
+  });
+  el.promptShuffle?.addEventListener("click", () => {
     promptSeed += 1;
-    if (el.prompt) el.prompt.dataset.open = el.prompt.dataset.open === "true" ? "false" : "true";
-    renderPrompt(currentEntry());
+    renderPrompt();
   });
-  el.list?.addEventListener("click", (event) => {
-    const btn = event.target.closest("[data-entry-id]");
-    if (!btn) return;
-    selectEntry(btn.dataset.entryId).catch(() => {});
+  el.promptDismiss?.addEventListener("click", () => {
+    promptDismissed = false;
+    renderPrompt();
+  });
+  el.promptUse?.addEventListener("click", () => {
+    const prompt = el.promptText?.textContent || "";
+    if (!prompt) return;
+    const body = readEditorValue();
+    const prefix = body.trim() ? `${body.replace(/\s*$/, "")}\n\n` : "";
+    setEditorValue(`${prefix}${prompt}\n\n`);
+    scheduleSave();
   });
 
-  // ---------- boot ----------
-
-  entries = (await (getAllJournals ? getAllJournals() : Promise.resolve([]))).map((entry) => ({ ...entry }));
-  sortLocal();
-
-  async function openFreshEntry() {
-    const draft = createJournalEntry({}, Date.now());
-    try {
-      const fresh = await persistEntry(draft, { silent: true });
-      if (!entries.some((entry) => entry.id === fresh.id)) entries.unshift(fresh);
-      sortLocal();
-      return fresh;
-    } catch {
-      // STUB storage can be unavailable (e.g. DB upgrade blocked or missing
-      // store). Keep the writing surface usable for this session instead of
-      // crashing; saving will be retried on edits.
-      entries = [draft, ...entries.filter((entry) => entry.id !== draft.id)];
-      sortLocal();
-      setStatus("Saved on this device once storage is ready (try closing other NeuroNet tabs and refreshing).", { sticky: true });
-      return draft;
+  // Cleanup hook called by main.js when switching tools.
+  window.__neuronetJournalCleanup = async () => {
+    const needsFlush = !!saveTimer || dirty || saving;
+    if (saveTimer) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
     }
-  }
-
-  const requestedId = context && context.entryId;
-  if (requestedId && entries.some((entry) => entry.id === requestedId)) {
-    currentId = requestedId;
-  } else if (context && context.fresh) {
-    currentId = (await openFreshEntry()).id;
-  } else if (entries.length) {
-    currentId = entries[0].id;
-  } else {
-    currentId = (await openFreshEntry()).id;
-  }
-
-  loadEntryIntoEditor(currentEntry());
-  renderList();
-
-  // Exposed for cross-tool hooks and for the shell's cleanup on tool switch.
-  function cleanup() {
-    if (disposed) return;
+    if (needsFlush) {
+      if (mode === JOURNAL_MODES.DESKTOP_FILESYSTEM) await flushDesktopSave();
+      else if (mode === JOURNAL_MODES.BROWSER_SCRATCHPAD) await flushScratchpadSave();
+    }
     disposed = true;
-    if (saveTimer) clearTimeout(saveTimer);
     if (statusTimer) clearTimeout(statusTimer);
-    try {
-      // Best-effort final save — fire and forget if async can't complete here.
-      const next = readEditorState();
-      if (next && dirty && typeof addJournal === "function") addJournal(next);
-    } catch { /* ignore */ }
     try { editor?.destroy?.(); } catch { /* ignore */ }
-    editor = null;
-    if (window.__neuronetJournalCleanup === cleanup) delete window.__neuronetJournalCleanup;
+  };
+
+  // ---------- Auto-detect browser vs desktop host ----------
+
+  bridge = await waitForNativeFilesystemBridge();
+  if (disposed) return;
+
+  if (bridge) {
+    try { homeInfo = await callBridge(bridge, "getHomeInfo"); }
+    catch { homeInfo = null; }
   }
-  window.__neuronetJournalCleanup = cleanup;
-  toolRoot.dataset.journalReady = "true";
+  if (disposed) return;
+
+  mode = resolveJournalMode({ bridge, homeInfo });
+  applyModeChrome();
+
+  if (mode === JOURNAL_MODES.DESKTOP_FILESYSTEM) {
+    await refreshFileList();
+    if (repoFiles.length) {
+      const structure = parseRepoStructure(repoFiles.map((f) => f.path));
+      const first = structure.dailyEntries[0]?.path || repoFiles[0].path;
+      await openDesktopFile(first);
+    } else {
+      await openOrCreateTodayEntry();
+    }
+  } else if (mode === JOURNAL_MODES.BROWSER_SCRATCHPAD) {
+    await loadScratchpad();
+  }
 }

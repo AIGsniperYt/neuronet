@@ -597,7 +597,7 @@ export function createEditor(container, opts = {}) {
             const ast = parse(src);
             switch (currentOutput) {
                 case "html": {
-                    const html = render(ast, "html", { softBreaks });
+                    const html = sanitizeHtml(render(ast, "html", { softBreaks }));
                     preview.innerHTML = `<div class="md">${html}</div>`;
                     preview.removeAttribute("data-raw");
                     preview.classList.remove("raw");
