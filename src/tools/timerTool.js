@@ -13,6 +13,17 @@ import {
   timerPrimaryLabel
 } from "../timerEngine.js";
 import { playTimerChime, primeTimerSound } from "../timerSound.js";
+import {
+  applyProgressUpdate,
+  formatTrackedMinutes,
+  nextIncompleteSubtask,
+  normalizeSubtasks,
+  normalizeTaskProgress,
+  progressSummaryLabel,
+  subtaskProgress,
+  totalTrackedMinutes
+} from "./tasksModel.js";
+import { buildTaskMaintenanceEvent } from "./topicMaintenance.js";
 
 const QUICK_MINUTES = [5, 10, 15, 25, 50];
 
@@ -36,7 +47,7 @@ function statusLine(state) {
   return "Ready";
 }
 
-export function initTimerTool({ store, onMinimise }) {
+export function initTimerTool({ store, onMinimise, getAllTasks, addTask, getAllTopics, onTopicActivity }) {
   const tool = document.getElementById("timerTool");
   if (!tool) return;
 
@@ -51,6 +62,12 @@ export function initTimerTool({ store, onMinimise }) {
   const linkedEl = document.getElementById("timerLinked");
   const linkedTitleEl = document.getElementById("timerLinkedTitle");
   const linkedClearBtn = document.getElementById("timerLinkedClear");
+  const linkedTaskEl = document.getElementById("timerLinkedTask");
+  const linkedTaskProgressEl = document.getElementById("timerLinkedTaskProgress");
+  const linkedTaskStatusEl = document.getElementById("timerLinkedTaskStatus");
+  const linkedMinusBtn = document.getElementById("timerLinkedMinus");
+  const linkedPlusBtn = document.getElementById("timerLinkedPlus");
+  const linkedDoneBtn = document.getElementById("timerLinkedDone");
   const presetsEl = document.getElementById("timerPresets");
   const customEl = document.getElementById("timerCustom");
   const chipsEl = document.getElementById("timerChips");
@@ -72,6 +89,9 @@ export function initTimerTool({ store, onMinimise }) {
   let pipsSignature = "";
   let flash = null;
   let flashTimer = null;
+  let linkedTaskRecord = null;
+  let linkedTaskId = "";
+  let linkedTaskRequest = "";
 
   // ---------- presets ----------
   const presetButtons = new Map();
@@ -120,6 +140,113 @@ export function initTimerTool({ store, onMinimise }) {
       render(store.getState());
     }, 4000);
     render(store.getState());
+  }
+
+  // ---------- linked task accountability ----------
+  async function loadLinkedTask(linked) {
+    const id = linked?.kind === "task" ? String(linked.id || "") : "";
+    if (!id || typeof getAllTasks !== "function") {
+      linkedTaskRecord = null;
+      linkedTaskRequest = "";
+      renderLinkedTask();
+      return;
+    }
+    if (linkedTaskRequest === id) return;
+    linkedTaskRequest = id;
+    try {
+      const tasks = await getAllTasks();
+      if (linkedTaskRequest !== id) return;
+      const found = (Array.isArray(tasks) ? tasks : []).find((task) => task && task.id === id) || null;
+      linkedTaskRecord = found;
+    } catch {
+      if (linkedTaskRequest !== id) return;
+      linkedTaskRecord = null;
+    }
+    renderLinkedTask();
+  }
+
+  function renderLinkedTask() {
+    const linked = store.getState().linkedTask;
+    const isTask = linked?.kind === "task";
+    const record = isTask && linkedTaskRecord && linkedTaskRecord.id === linked.id ? linkedTaskRecord : null;
+    if (linkedTaskEl) linkedTaskEl.hidden = !record;
+    if (!record) return;
+    if (linkedTaskEl) linkedTaskEl.classList.toggle("is-done", record.done === true);
+    const progress = normalizeTaskProgress(record.progress);
+    const subtasks = progress ? [] : normalizeSubtasks(record.subtasks, () => "");
+    const tracked = formatTrackedMinutes(totalTrackedMinutes(record.timeEntries));
+    if (linkedTaskProgressEl) {
+      if (progress) linkedTaskProgressEl.textContent = progressSummaryLabel(progress);
+      else if (subtasks.length) linkedTaskProgressEl.textContent = subtaskProgress(subtasks).label;
+      else linkedTaskProgressEl.textContent = String(record.title || "").trim() || "Linked task";
+    }
+    if (linkedTaskStatusEl) {
+      if (record.done === true) linkedTaskStatusEl.textContent = "Completed";
+      else if (!progress && !subtasks.length) linkedTaskStatusEl.textContent = tracked || "No progress target";
+      else if (tracked) linkedTaskStatusEl.textContent = tracked;
+      else if (subtasks.length) {
+        const next = nextIncompleteSubtask(subtasks);
+        linkedTaskStatusEl.textContent = next ? `Next: ${next.title}` : "";
+      } else linkedTaskStatusEl.textContent = "";
+    }
+    if (linkedMinusBtn) {
+      linkedMinusBtn.hidden = !progress;
+      linkedMinusBtn.disabled = !progress || progress.done <= 0 || record.done === true;
+    }
+    if (linkedPlusBtn) {
+      linkedPlusBtn.hidden = !progress;
+      linkedPlusBtn.disabled = !progress || progress.done >= progress.total || record.done === true;
+    }
+    if (linkedDoneBtn) {
+      linkedDoneBtn.textContent = record.done === true ? "Reopen" : "Mark done";
+    }
+  }
+
+  async function saveLinkedTaskPatch(patch, message) {
+    const linked = store.getState().linkedTask;
+    const record = linkedTaskRecord;
+    if (!linked || !record || linked.kind !== "task" || linked.id !== record.id || typeof addTask !== "function") return;
+    try {
+      const updated = await addTask({ ...record, ...patch });
+      if (store.getState().linkedTask?.id === updated.id) linkedTaskRecord = updated;
+      renderLinkedTask();
+      if (message) setFlash(message);
+      try { window.__neuronetTasksRefresh?.(); } catch {}
+      try { window.__neuronetSchedulerRefresh?.(); } catch {}
+      if (updated.done === true && record.done !== true && typeof onTopicActivity === "function") {
+        try {
+          const topics = typeof getAllTopics === "function" ? await getAllTopics() : [];
+          const event = buildTaskMaintenanceEvent(updated, { now: updated.completedAt || Date.now(), topics });
+          if (event) await Promise.resolve(onTopicActivity(event));
+        } catch (err) {
+          console.warn("[Timer] Topic maintenance hook failed:", err);
+        }
+      }
+    } catch {
+      setFlash("Could not update task");
+    }
+  }
+
+  function stepLinkedProgress(delta) {
+    const record = linkedTaskRecord;
+    const progress = normalizeTaskProgress(record?.progress);
+    if (!record || !progress || record.done === true) return;
+    const result = applyProgressUpdate(progress, { mode: "set", amount: progress.done + (delta > 0 ? 1 : -1) });
+    if (!result.changed || result.invalid) return;
+    const becameDone = result.progress.done === result.progress.total;
+    const patch = { progress: result.progress };
+    if (becameDone) {
+      patch.done = true;
+      patch.completedAt = record.completedAt || Date.now();
+    }
+    void saveLinkedTaskPatch(patch, becameDone ? "Task completed" : "Progress updated");
+  }
+
+  function toggleLinkedTaskDone() {
+    const record = linkedTaskRecord;
+    if (!record) return;
+    const done = record.done !== true;
+    void saveLinkedTaskPatch({ done, completedAt: done ? Date.now() : null }, done ? "Task completed" : "Task reopened");
   }
 
   // ---------- rendering ----------
@@ -199,6 +326,14 @@ export function initTimerTool({ store, onMinimise }) {
         : "Tracking for";
       linkedLabelEl.innerHTML = `<i class="fa-solid fa-link" aria-hidden="true"></i> ${label}`;
     }
+    const nextLinkedTaskId = linked?.kind === "task" ? String(linked.id || "") : "";
+    if (nextLinkedTaskId !== linkedTaskId) {
+      linkedTaskId = nextLinkedTaskId;
+      linkedTaskRecord = null;
+      linkedTaskRequest = "";
+      if (nextLinkedTaskId) void loadLinkedTask(linked);
+    }
+    renderLinkedTask();
     if (linkedEl) linkedEl.dataset.linkedKind = linked?.kind || "";
     if (linkedEl) linkedEl.dataset.linkedSubtask = linked?.subtaskId ? "1" : "0";
 
@@ -278,6 +413,9 @@ export function initTimerTool({ store, onMinimise }) {
   });
 
   linkedClearBtn?.addEventListener("click", () => store.clearLinkTask?.());
+  linkedMinusBtn?.addEventListener("click", () => stepLinkedProgress(-1));
+  linkedPlusBtn?.addEventListener("click", () => stepLinkedProgress(1));
+  linkedDoneBtn?.addEventListener("click", toggleLinkedTaskDone);
   labelInput?.addEventListener("input", () => store.setLabel(labelInput.value));
   labelInput?.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {

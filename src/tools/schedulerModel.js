@@ -2,7 +2,7 @@
 // Scheduler is a manual exoskeleton: the owner stages and places time; the app
 // only makes that plan visible. No auto-planning, reshuffling, or judgment.
 
-import { normalizeLocalDateKey, normalizeLocalTime, toDateKey } from "./tasksModel.js";
+import { normalizeLocalDateKey, normalizeLocalTime, toDateKey, toDateKey as localTodayKey } from "./tasksModel.js";
 import { commitmentsDueOn, occurrenceStatus } from "./commitmentsModel.js";
 
 export const SCHEDULER_SNAP_MINUTES = 30;
@@ -28,14 +28,9 @@ export function isBreakBlock(block) {
 
 export function normalizeSchedulerIntent(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  const hasAny = ["targetSessions", "defaultSessionMinutes", "breakMinutes", "autoBreaks", "learnedRatio"]
+  const hasAny = ["defaultSessionMinutes", "breakMinutes", "autoBreaks", "learnedRatio"]
     .some((key) => value[key] !== undefined);
   if (!hasAny) return null;
-
-  const targetSessionsRaw = Number(value.targetSessions);
-  const targetSessions = Number.isFinite(targetSessionsRaw)
-    ? Math.min(48, Math.max(1, Math.trunc(targetSessionsRaw)))
-    : 1;
 
   const defaultSessionRaw = Number(value.defaultSessionMinutes);
   const defaultSessionMinutes = Number.isFinite(defaultSessionRaw) && defaultSessionRaw > 0
@@ -61,12 +56,17 @@ export function normalizeSchedulerIntent(value) {
   }
 
   return {
-    targetSessions,
     defaultSessionMinutes,
     breakMinutes,
     autoBreaks,
     learnedRatio
   };
+}
+
+export function deriveSessionTarget(estimateMinutes, sessionMinutes = SCHEDULER_DEFAULT_BLOCK_MINUTES) {
+  const estimate = Math.max(0, Math.floor(Number(estimateMinutes) || 0));
+  const session = Math.max(5, Math.floor(Number(sessionMinutes) || SCHEDULER_DEFAULT_BLOCK_MINUTES));
+  return estimate > 0 ? Math.ceil(estimate / session) : 0;
 }
 
 function pad2(n) {
@@ -686,7 +686,8 @@ export function countFocusBlocks(value = {}, { dateKey = "", doneOnly = false } 
 
 export function sessionProgress(item = {}, { dateKey = "" } = {}) {
   const intent = normalizeSchedulerIntent(item?.schedulerIntent);
-  const targetSessions = intent?.targetSessions ?? 0;
+  const sessionMinutes = intent?.defaultSessionMinutes ?? (defaultBlockDurationForTask(item) ?? SCHEDULER_DEFAULT_BLOCK_MINUTES);
+  const targetSessions = deriveSessionTarget(item?.estimateMinutes, sessionMinutes);
   const focusBlocks = getFocusBlocks(item, { dateKey });
   const plannedSessions = focusBlocks.length;
   const doneBlockSessions = focusBlocks.filter((block) => block.done === true).length;
@@ -715,27 +716,6 @@ export function sessionProgress(item = {}, { dateKey = "" } = {}) {
   };
 }
 
-export function upcomingFocusSessions(items = [], { fromDateKey = toDateKey(), limit = 20 } = {}) {
-  const from = normalizeSchedulerDateKey(fromDateKey) || toDateKey();
-  const out = [];
-  for (const item of Array.isArray(items) ? items : []) {
-    if (!item || typeof item !== "object") continue;
-    for (const block of getFocusBlocks(item)) {
-      if (block.dateKey < from) continue;
-      out.push({
-        itemId: String(item.id || ""),
-        itemType: String(item.type || (item.recurrence ? "commitment" : "task")),
-        title: String(item.title || "").trim() || "Untitled",
-        objectiveId: String(item.objectiveId || "").trim(),
-        block
-      });
-    }
-  }
-  out.sort((a, b) => a.block.dateKey.localeCompare(b.block.dateKey)
-    || a.block.startTime.localeCompare(b.block.startTime)
-    || String(a.title).localeCompare(String(b.title)));
-  return out.slice(0, Math.max(0, Math.floor(Number(limit) || 20)));
-}
 
 export function isFixedTimeCommitment(commitment = {}) {
   const recurrence = commitment?.recurrence || {};
@@ -762,7 +742,7 @@ export function separateFixedAndFlexible({ tasks = [], commitments = [], todayKe
     commitmentId: String(commitment.id || ""),
     dateKey: key,
     title: String(commitment.title || "").trim() || "Untitled commitment",
-    objectiveId: String(commitment.objectiveId || "").trim(),
+    primary: commitment.primary === true,
     commitment
   }));
   return { fixedTasks, flexibleTasks, fixedCommitments, flexibleCommitmentOccurrences };
@@ -866,7 +846,8 @@ export function suggestFocusSlots({
   const ws = Number.isFinite(Number(windowStartMinutes)) ? Math.max(0, Math.min(SCHEDULER_DAY_MINUTES, Math.floor(Number(windowStartMinutes)))) : win.startMinutes;
   const we = Number.isFinite(Number(windowEndMinutes)) ? Math.max(ws, Math.min(SCHEDULER_DAY_MINUTES, Math.floor(Number(windowEndMinutes)))) : win.endMinutes;
   const focusDur = Math.max(SCHEDULER_MIN_BLOCK_MINUTES, Math.floor(Number(sessionMinutes) || SCHEDULER_DEFAULT_BLOCK_MINUTES));
-  const breakDur = Math.max(0, Math.floor(Number(breakMinutes) || 0));
+  const rawBreak = Math.floor(Number(breakMinutes) || 0);
+  const breakDur = rawBreak > 0 ? Math.max(5, rawBreak) : 0;
   const total = Math.max(0, Math.floor(Number(count) || 0));
   const step = Math.max(5, Math.floor(Number(snap) || SCHEDULER_SNAP_MINUTES));
   const occupied = collectOccupiedIntervals({ blocks, anchors, dateKey: key });
@@ -887,7 +868,27 @@ export function suggestFocusSlots({
     const next = blockers.length ? Math.max(...blockers.map((b) => b.end)) : (cursor + step);
     cursor = Math.max(cursor + step, Math.ceil(next / step) * step);
   }
-  return { slots, remaining: Math.max(0, total - slots.length), windowStartMinutes: ws, windowEndMinutes: we };
+  const breaks = [];
+  if (breakDur > 0 && slots.length > 1) {
+    for (let i = 0; i < slots.length - 1; i += 1) {
+      const start = slots[i].endMinutes;
+      const end = start + breakDur;
+      if (end > slots[i + 1].startMinutes) continue;
+      if (occupied.some((item) => start < item.end && item.start < end)) continue;
+      if (slots.some((item) => start < item.endMinutes && item.startMinutes < end)) continue;
+      breaks.push({
+        dateKey: key,
+        startMinutes: start,
+        endMinutes: end,
+        startTime: timeFromMinutes(start),
+        endTime: timeFromMinutes(end),
+        durationMinutes: breakDur,
+        kind: "break",
+        afterSlotIndex: i
+      });
+    }
+  }
+  return { slots, breaks, remaining: Math.max(0, total - slots.length), windowStartMinutes: ws, windowEndMinutes: we };
 }
 
 export function buildStretchPlan({
@@ -904,7 +905,8 @@ export function buildStretchPlan({
   const base = normalizeSchedulerBlock(block);
   if (!base) return { blocksToAdd: [], breaksToAdd: [], remainingMinutes: Math.max(0, Math.floor(Number(totalMinutes) || 0)), conflict: true };
   const focusDur = Math.max(SCHEDULER_MIN_BLOCK_MINUTES, Math.floor(Number(sessionMinutes) || SCHEDULER_DEFAULT_BLOCK_MINUTES));
-  const breakDur = Math.max(0, Math.floor(Number(breakMinutes) || 0));
+  const rawBreak = Math.floor(Number(breakMinutes) || 0);
+  const breakDur = rawBreak > 0 ? Math.max(5, rawBreak) : 0;
   const targetTotal = Math.max(focusDur, Math.floor(Number(totalMinutes) || 0));
   const existing = Math.max(0, Math.floor(Number(base.durationMinutes) || 0));
   const extraNeeded = Math.max(0, targetTotal - existing);
@@ -1016,7 +1018,7 @@ export function applyLearnedRatioOverride(intent = null, { defaultSessionMinutes
   return next;
 }
 
-export function summarizeRecentFocusByObjective({ tasks = [], commitments = [], objectives = [], fromDateKey = "", toDateKey = "" } = {}) {
+export function summarizeRecentFocusByPriority({ tasks = [], commitments = [], fromDateKey = "", toDateKey = "" } = {}) {
   const from = normalizeSchedulerDateKey(fromDateKey) || "";
   const to = normalizeSchedulerDateKey(toDateKey) || "";
   const inRange = (key) => {
@@ -1026,21 +1028,12 @@ export function summarizeRecentFocusByObjective({ tasks = [], commitments = [], 
     if (to && d > to) return false;
     return true;
   };
-  const byObjective = new Map();
-  const ensure = (id, name, tier) => {
-    const key = id || "";
-    if (!byObjective.has(key)) byObjective.set(key, { objectiveId: key, objectiveName: name || "Uncategorised", tier: tier || "secondary", plannedSessions: 0, doneSessions: 0, plannedMinutes: 0, doneMinutes: 0 });
-    return byObjective.get(key);
+  const rows = {
+    primary: { priority: "primary", plannedSessions: 0, doneSessions: 0, plannedMinutes: 0, doneMinutes: 0 },
+    secondary: { priority: "secondary", plannedSessions: 0, doneSessions: 0, plannedMinutes: 0, doneMinutes: 0 }
   };
-  for (const o of Array.isArray(objectives) ? objectives : []) {
-    if (!o || !o.id) continue;
-    ensure(String(o.id), String(o.name || "Objective"), o.tier === "primary" ? "primary" : "secondary");
-  }
-  ensure("", "Uncategorised", "secondary");
   const addItem = (item) => {
-    const objectiveId = String(item?.objectiveId || "");
-    const obj = (objectives || []).find((o) => o && o.id === objectiveId);
-    const row = ensure(objectiveId, obj?.name || "Uncategorised", obj?.tier === "primary" ? "primary" : "secondary");
+    const row = item?.primary === true ? rows.primary : rows.secondary;
     for (const block of getFocusBlocks(item)) {
       if (!inRange(block.dateKey)) continue;
       row.plannedSessions += 1;
@@ -1053,11 +1046,11 @@ export function summarizeRecentFocusByObjective({ tasks = [], commitments = [], 
   };
   for (const t of Array.isArray(tasks) ? tasks : []) addItem(t);
   for (const c of Array.isArray(commitments) ? commitments : []) addItem(c);
-  return Array.from(byObjective.values());
+  return [rows.primary, rows.secondary];
 }
 
 export function sessionLengthCompletionPattern({ tasks = [], commitments = [], minSamplesPerBucket = 3, toDateKey = "" } = {}) {
-  const cutoff = normalizeSchedulerDateKey(toDateKey) || todayKeyLocal();
+  const cutoff = normalizeSchedulerDateKey(toDateKey) || localTodayKey();
   const buckets = new Map(); // key: duration
   const add = (item) => {
     for (const block of getFocusBlocks(item)) {
@@ -1081,24 +1074,32 @@ export function sessionLengthCompletionPattern({ tasks = [], commitments = [], m
   return { confident: true, betterMinutes: best.minutes, worseMinutes: worst.minutes, rows };
 }
 
-export function primaryObjectiveImbalance({ tasks = [], commitments = [], objectives = [], dateKey = "" } = {}) {
-  const dk = normalizeSchedulerDateKey(dateKey) || todayKeyLocal();
-  const primaryIds = new Set((Array.isArray(objectives) ? objectives : []).filter((o) => o && o.tier === "primary" && o.id).map((o) => String(o.id)));
+export function primaryPriorityImbalance({ tasks = [], commitments = [], dateKey = "" } = {}) {
+  const dk = normalizeSchedulerDateKey(dateKey) || toDateKey();
   let primaryPlanned = 0, primaryDone = 0, otherPlanned = 0, otherDone = 0;
+  let hasPrimaryItem = false;
   const count = (item) => {
+    const isPrimary = item?.primary === true;
+    if (isPrimary) hasPrimaryItem = true;
     const blocks = getFocusBlocks(item).filter((b) => normalizeSchedulerDateKey(b.dateKey) === dk);
     if (!blocks.length) return;
-    const isPrimary = primaryIds.has(String(item?.objectiveId || ""));
     for (const b of blocks) {
       if (isPrimary) { primaryPlanned += 1; if (b.done === true) primaryDone += 1; }
       else { otherPlanned += 1; if (b.done === true) otherDone += 1; }
     }
   };
-  for (const t of Array.isArray(tasks) ? tasks : []) if (!t?.done) count(t);
-  for (const c of Array.isArray(commitments) ? commitments : []) count(c);
+  for (const t of Array.isArray(tasks) ? tasks : []) {
+    if (!t || t.done) continue;
+    if (t.primary === true) hasPrimaryItem = true;
+    count(t);
+  }
+  for (const c of Array.isArray(commitments) ? commitments : []) {
+    if (c?.primary === true) hasPrimaryItem = true;
+    count(c);
+  }
   return {
     primaryPlanned, primaryDone, otherPlanned, otherDone,
-    primaryHasNoPlan: primaryPlanned === 0 && otherPlanned > 0 && primaryIds.size > 0,
+    primaryHasNoPlan: primaryPlanned === 0 && otherPlanned > 0 && hasPrimaryItem,
     otherAhead: primaryPlanned > 0 && otherDone > primaryDone && otherPlanned > 0
   };
 }

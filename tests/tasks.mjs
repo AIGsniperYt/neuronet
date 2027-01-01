@@ -13,14 +13,24 @@ import {
   formatTaskFixedSlotLabel,
   linkHostname,
   groupTasks,
-  importanceLabel,
+
   effortLevelLabel,
   normalizeEffortLevel,
   normalizeEstimateMinutes,
   normalizeFixedSlot,
   normalizeFixedTimeRange,
   normalizeTaskFixedSlot,
-  normalizeImportance,
+  normalizePrimary,
+  normalizeLaterUntil,
+  normalizeLaterCount,
+  laterBackoffDays,
+  formatLaterBackoff,
+  addDaysToDateKey,
+  effectiveLaterUntil,
+  isTaskLater,
+  deferTaskToLater,
+  restoreTaskFromLater,
+  countLaterTasks,
   normalizeSubtaskTitle,
   normalizeSubtasks,
   nextIncompleteSubtask,
@@ -107,18 +117,56 @@ eq("open count excludes done", countOpenTasks(tasks), 4);
 eq("overdue count excludes done and undated", countOverdueTasks(tasks, today), 1);
 
 // ---- Responsibility metadata helpers ---------------------------------------
-eq("importance normalizes valid values", normalizeImportance("high"), "high");
-eq("importance normalizes case/space", normalizeImportance("  MEDIUM "), "medium");
-eq("importance normalizes low", normalizeImportance("low"), "low");
-eq("importance rejects unknown", normalizeImportance("urgent"), "");
-eq("importance defaults empty", normalizeImportance(undefined), "");
-eq("importance rejects numeric junk", normalizeImportance(2), "");
+eq("primary normalizes true", normalizePrimary(true), true);
+eq("primary rejects false", normalizePrimary(false), false);
+eq("primary rejects string", normalizePrimary("high"), false);
+eq("primary defaults undefined", normalizePrimary(undefined), false);
 
-eq("importance label high", importanceLabel("high"), "High");
-eq("importance label medium", importanceLabel("medium"), "Medium");
-eq("importance label low", importanceLabel("low"), "Low");
-eq("importance label empty", importanceLabel(""), "");
-eq("importance label invalid", importanceLabel("nope"), "");
+// ---- Later / triage --------------------------------------------------------
+eq("laterUntil accepts valid date", normalizeLaterUntil("2027-01-08"), "2027-01-08");
+eq("laterUntil rejects impossible date", normalizeLaterUntil("2027-02-30"), "");
+eq("laterUntil rejects junk", normalizeLaterUntil("next week"), "");
+eq("laterCount normalizes negative to 0", normalizeLaterCount(-2), 0);
+eq("laterCount floors and caps", normalizeLaterCount(3.9), 3);
+eq("later backoff first deferral is 1 week", laterBackoffDays(1), 7);
+eq("later backoff second is 2 weeks", laterBackoffDays(2), 14);
+eq("later backoff third is 1 month", laterBackoffDays(3), 30);
+eq("later backoff saturates at 1 month", laterBackoffDays(12), 30);
+eq("later backoff labels", [formatLaterBackoff(7), formatLaterBackoff(14), formatLaterBackoff(30), formatLaterBackoff(5)], ["1 week", "2 weeks", "1 month", "5 days"]);
+eq("add days across month boundary", addDaysToDateKey("2027-01-29", 7), "2027-02-05");
+check("isTaskLater hides until return date", isTaskLater({ laterUntil: "2027-01-08" }, "2027-01-01") === true);
+check("isTaskLater returns on return date", isTaskLater({ laterUntil: "2027-01-08" }, "2027-01-08") === false);
+check("done task is never later", isTaskLater({ laterUntil: "2027-01-08", done: true }, "2027-01-01") === false);
+eq("due date wins over later until", effectiveLaterUntil({ laterUntil: "2027-03-01", dueDate: "2027-01-15" }), "2027-01-15");
+check("due date brings task back sooner", isTaskLater({ laterUntil: "2027-03-01", dueDate: "2027-01-02" }, "2027-01-02") === false);
+
+const firstDefer = deferTaskToLater({ id: "t1", title: "Long project", laterCount: 0 }, "2027-01-01");
+eq("first defer sets 1 week", [firstDefer.laterUntil, firstDefer.laterCount], ["2027-01-08", 1]);
+const secondDefer = deferTaskToLater(firstDefer, "2027-01-08");
+eq("second defer sets 2 weeks", [secondDefer.laterUntil, secondDefer.laterCount], ["2027-01-22", 2]);
+const thirdDefer = deferTaskToLater(secondDefer, "2027-01-22");
+eq("third defer sets 1 month", [thirdDefer.laterUntil, thirdDefer.laterCount], ["2027-02-21", 3]);
+const restored = restoreTaskFromLater(thirdDefer);
+eq("restore clears laterUntil", restored.laterUntil, "");
+check("restore removes task from Later", isTaskLater(restored, "2027-01-22") === false);
+eq("countLaterTasks counts only active deferred tasks", countLaterTasks([
+  { id: "a", laterUntil: "2027-02-01" },
+  { id: "b", laterUntil: "2027-01-01", laterCount: 1 },
+  { id: "c", laterUntil: "2027-02-01", done: true }
+], "2027-01-15"), 1);
+
+// Later tasks are folded out of normal open/focus filters and surfaced separately.
+const laterGroups = groupTasks([
+  { id: "open", title: "Open task", done: false },
+  { id: "today", title: "Today task", done: false, dueDate: "2027-01-15" },
+  { id: "later", title: "Later task", done: false, laterUntil: "2027-02-01" }
+], { filter: "open", todayKey: "2027-01-15" });
+eq("open filter folds Later out", laterGroups.flatMap((g) => g.tasks.map((t) => t.id)), ["today", "open"]);
+const laterFocus = groupTasks([
+  { id: "primary", title: "Pin", done: false, primary: true },
+  { id: "later", title: "Later pin", done: false, primary: true, laterUntil: "2027-02-01" }
+], { filter: "focus", todayKey: "2027-01-15" });
+eq("focus filter excludes deferred tasks", laterFocus.flatMap((g) => g.tasks.map((t) => t.id)), ["primary"]);
 
 eq("effort normalizes valid values", normalizeEffortLevel("high"), "high");
 eq("effort normalizes case/space", normalizeEffortLevel("  medium "), "medium");

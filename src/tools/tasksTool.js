@@ -6,6 +6,7 @@ import {
   MAX_SUBTASK_TITLE_LENGTH,
   MAX_PROGRESS_TOTAL,
   applyProgressUpdate,
+  compareOpenTasks,
   countOpenTasks,
   countOverdueTasks,
   formatDueLabel,
@@ -13,7 +14,6 @@ import {
   formatFixedTimeRangeLabel,
   formatTaskFixedSlotLabel,
   groupTasks,
-  importanceLabel,
   normalizeEffortLevel,
   effortLevelLabel,
   normalizeEstimateMinutes,
@@ -23,7 +23,6 @@ import {
   normalizeTaskProgress,
   normalizeTaskFixedSlot,
   normalizeFixedTimeRange,
-  normalizeImportance,
   normalizeLinks,
   normalizeLinkUrl,
   normalizeNotes,
@@ -39,7 +38,15 @@ import {
   estimateSuggestionForRecord,
   formatEstimateSuggestion,
   taskBucket,
-  toDateKey
+  toDateKey,
+  countLaterTasks,
+  deferTaskToLater as buildDeferredTask,
+  effectiveLaterUntil,
+  formatLaterBackoff,
+  isTaskLater,
+  laterBackoffDays,
+  normalizeLaterCount,
+  restoreTaskFromLater
 } from "./tasksModel.js";
 import {
   WEEKDAY_LABELS,
@@ -65,7 +72,8 @@ import {
   topicsForAssociationScope
 } from "./topicsModel.js";
 import { buildTaskMaintenanceEvent } from "./topicMaintenance.js";
-import { loadObjectives, normalizeObjectives } from "./objectivesModel.js";
+import { pushSystemMessage } from "../systemMessages.js";
+import { maybeNotifyReturnedLaterTasks } from "./laterNotices.js";
 
 // Local-first task board. The Classroom button is deliberately a disabled
 // placeholder: OAuth and coursework import belong to a later backend pass, and
@@ -96,13 +104,12 @@ export async function initTasksTool(deps, context = {}) {
     quickTitle: $("tasksQuickTitle"),
     quickRepeat: $("tasksQuickRepeat"),
     quickDue: $("tasksQuickDue"),
-    quickImportance: $("tasksQuickImportance"),
+    quickPrimary: $("tasksQuickPrimary"),
     quickEffort: $("tasksQuickEffort"),
     quickEstimate: $("tasksQuickEstimate"),
     quickDueWrap: $("tasksQuickDueWrap"),
     quickEndWrap: $("tasksQuickEndWrap"),
     quickSubject: $("tasksQuickSubject"),
-    quickObjective: $("tasksQuickObjective"),
     quickMoreToggle: $("tasksQuickMoreToggle"),
     quickMore: $("tasksQuickMore"),
     quickFixedOnce: $("tasksQuickFixedOnce"),
@@ -154,6 +161,9 @@ export async function initTasksTool(deps, context = {}) {
     filterSubject: $("tasksSubjectFilter"),
     status: $("tasksStatus"),
     list: $("tasksList"),
+    later: $("tasksLater"),
+    laterList: $("tasksLaterList"),
+    laterCount: $("tasksLaterCount"),
     recurring: $("tasksRecurring"),
     recurringList: $("tasksRecurringList"),
     recurringCount: $("tasksRecurringCount")
@@ -165,7 +175,6 @@ export async function initTasksTool(deps, context = {}) {
     commitments: [],
     subjects: [],
     topics: [],
-    objectives: loadObjectives(),
     filter: "open",
     subjectFilter: String(context.subject || ""),
     editingTaskId: null,
@@ -177,7 +186,8 @@ export async function initTasksTool(deps, context = {}) {
     quickProgress: null,
     quickTopicIds: [],
     progressDialogTaskId: null,
-    progressDialogMode: "add"
+    progressDialogMode: "add",
+    selectedTaskId: ""
   };
   let statusTimer = null;
 
@@ -212,27 +222,6 @@ export async function initTasksTool(deps, context = {}) {
     }
     store.linkTask(link, { prefillLabel: true });
     if (typeof window.__neuronetOpenTool === "function") window.__neuronetOpenTool("timer");
-  }
-
-  function objectiveOptionsHtml(selectedId = "") {
-    const objectives = normalizeObjectives(state.objectives || []);
-    const selected = String(selectedId || "").trim();
-    const options = ['<option value="">No objective</option>'];
-    for (const obj of objectives) {
-      const label = `${obj.name}${obj.tier === "primary" ? " (Primary)" : ""}`;
-      const sel = obj.id === selected ? " selected" : "";
-      options.push(`<option value="${escapeHtml(obj.id)}"${sel}>${escapeHtml(label)}</option>`);
-    }
-    if (selected && !objectives.some((obj) => obj.id === selected)) {
-      options.push(`<option value="${escapeHtml(selected)}" selected>Uncategorised (missing)</option>`);
-    }
-    return options.join("");
-  }
-
-  function syncObjectiveSelect(selectedId = "") {
-    if (!el.quickObjective) return;
-    el.quickObjective.innerHTML = objectiveOptionsHtml(selectedId);
-    el.quickObjective.value = String(selectedId || "");
   }
 
   function subjectOptions(selectedKey = "", placeholder = "No subject") {
@@ -748,7 +737,7 @@ export async function initTasksTool(deps, context = {}) {
     setQuickEditMode(null);
     if (el.quickTitle) el.quickTitle.value = "";
     if (el.quickDue) el.quickDue.value = "";
-    if (el.quickImportance) el.quickImportance.value = "";
+    if (el.quickPrimary) el.quickPrimary.checked = false;
     if (el.quickEffort) el.quickEffort.value = "";
     if (el.quickEstimate) el.quickEstimate.value = "";
     if (el.quickEnd) el.quickEnd.value = "";
@@ -782,7 +771,6 @@ export async function initTasksTool(deps, context = {}) {
     // restored selection so a reset form never keeps the previous task's topics.
     state.quickTopicIds = [];
     syncQuickTopicPicker({ preserveSelection: false });
-    syncObjectiveSelect("");
     if (focusTitle) el.quickTitle?.focus();
   }
 
@@ -793,8 +781,7 @@ export async function initTasksTool(deps, context = {}) {
     setQuickEditMode(commitment);
     if (el.quickTitle) el.quickTitle.value = String(commitment.title || "");
     if (el.quickSubject) el.quickSubject.value = String(commitment.subject || "");
-    syncObjectiveSelect(commitment.objectiveId || "");
-    if (el.quickImportance) el.quickImportance.value = normalizeImportance(commitment.importance);
+    if (el.quickPrimary) el.quickPrimary.checked = commitment.primary === true;
     if (el.quickEffort) el.quickEffort.value = normalizeEffortLevel(commitment.effortLevel);
     if (el.quickEstimate) el.quickEstimate.value = normalizeEstimateMinutes(commitment.estimateMinutes) || "";
     if (el.quickEnd) el.quickEnd.value = String(commitment.recurrence?.endDate || "");
@@ -867,9 +854,8 @@ export async function initTasksTool(deps, context = {}) {
     clearQuickLegacySubjectOptions();
     ensureQuickSubjectOption(subjectKey);
     if (el.quickSubject) el.quickSubject.value = subjectKey;
-    syncObjectiveSelect(task.objectiveId || "");
     if (el.quickDue) el.quickDue.value = String(task.dueDate || "");
-    if (el.quickImportance) el.quickImportance.value = normalizeImportance(task.importance);
+    if (el.quickPrimary) el.quickPrimary.checked = task.primary === true;
     if (el.quickEffort) el.quickEffort.value = normalizeEffortLevel(task.effortLevel);
     if (el.quickEstimate) el.quickEstimate.value = normalizeEstimateMinutes(task.estimateMinutes) || "";
     if (el.quickEnd) el.quickEnd.value = "";
@@ -933,11 +919,10 @@ export async function initTasksTool(deps, context = {}) {
       return;
     }
     const subject = String(el.quickSubject?.value || "");
-    const objectiveId = String(el.quickObjective?.value || "").trim();
     const record = state.subjects.find((item) => item.key === subject);
     const todayKey = toDateKey();
     const mode = String(el.quickRepeat?.value || "none");
-    const importance = normalizeImportance(el.quickImportance?.value || "");
+    const primary = el.quickPrimary?.checked === true;
     const effortLevel = normalizeEffortLevel(el.quickEffort?.value || "");
     const estimateMinutes = normalizeEstimateMinutes(el.quickEstimate?.value);
     const notes = normalizeNotes(el.quickNotes?.value || "");
@@ -1056,8 +1041,7 @@ export async function initTasksTool(deps, context = {}) {
           title,
           subject,
           subjectId: record?.id || "",
-          objectiveId,
-          importance,
+          primary,
           effortLevel,
           estimateMinutes,
           notes,
@@ -1097,7 +1081,7 @@ export async function initTasksTool(deps, context = {}) {
           ...editingTask,
           title,
           dueDate: String(el.quickDue?.value || ""),
-          importance,
+          primary,
           effortLevel,
           estimateMinutes,
           fixedStartDate: fixedSlot.fixedStartDate,
@@ -1113,7 +1097,6 @@ export async function initTasksTool(deps, context = {}) {
           subject,
           subjectId: record?.id || "",
           topicIds,
-          objectiveId
         });
         replaceTask(updated);
         resetQuickForm();
@@ -1134,7 +1117,7 @@ export async function initTasksTool(deps, context = {}) {
         const task = await addTask({
           title,
           dueDate: String(el.quickDue?.value || ""),
-          importance,
+          primary,
           effortLevel,
           estimateMinutes,
           fixedStartDate: fixedSlot.fixedStartDate,
@@ -1148,7 +1131,6 @@ export async function initTasksTool(deps, context = {}) {
           subject,
           subjectId: record?.id || "",
           topicIds,
-          objectiveId
         });
         state.tasks.push(task);
         keepNewRecordVisible(task.subject);
@@ -1162,8 +1144,7 @@ export async function initTasksTool(deps, context = {}) {
         title,
         subject,
         subjectId: record?.id || "",
-        objectiveId,
-        importance,
+        primary,
         effortLevel,
         estimateMinutes,
         notes,
@@ -1201,16 +1182,20 @@ export async function initTasksTool(deps, context = {}) {
     const hasTasks = state.tasks.length > 0;
     const message = state.filter === "done"
       ? "No completed tasks yet."
-      : state.subjectFilter
-        ? "Nothing here for this subject."
-        : hasTasks
-          ? "Nothing open."
-          : "No tasks yet.";
+      : state.filter === "focus"
+        ? "Nothing in focus."
+        : state.subjectFilter
+          ? "Nothing here for this subject."
+          : hasTasks
+            ? "Nothing open."
+            : "No tasks yet.";
     const hint = state.filter === "done"
       ? "Finish a task and it will appear here."
-      : hasTasks
-        ? "Completed tasks are under Done."
-        : "Add one above, or set a repeat for something you do every week.";
+      : state.filter === "focus"
+        ? "Pin a task with the thumbtack, or give it a due date for today/overdue."
+        : hasTasks
+          ? "Completed tasks are under Done."
+          : "Add one above, or set a repeat for something you do every week.";
     return `<div class="tasks-empty">
       <i class="fa-solid fa-list-check" aria-hidden="true"></i>
       <p>${escapeHtml(message)}</p>
@@ -1218,16 +1203,21 @@ export async function initTasksTool(deps, context = {}) {
     </div>`;
   }
 
-  function renderTask(task, todayKey) {
+  function renderTask(task, todayKey, { later = false } = {}) {
     const bucket = taskBucket(task, todayKey);
     const subject = subjectLabelFor(task);
     const due = formatDueLabel(task.dueDate, todayKey);
-    const importance = importanceLabel(task.importance);
+    const laterUntil = effectiveLaterUntil(task);
+    const laterCount = normalizeLaterCount(task.laterCount);
+    const laterLabel = later && laterUntil ? formatDueLabel(laterUntil, todayKey) : "";
     const effort = effortLevelLabel(task.effortLevel);
     const estimate = formatEstimateMinutes(task.estimateMinutes);
     const estimateHint = !task.done ? formatEstimateSuggestion(estimateSuggestionForRecord(task)) : "";
     const fixedSlot = formatTaskFixedSlotLabel(task, todayKey);
     const tracked = formatTrackedMinutes(totalTrackedMinutes(task.timeEntries));
+    const isSelected = state.selectedTaskId === task.id;
+    const linked = window.__neuronetTimerStore?.getState?.().linkedTask;
+    const isWorkingNow = linked?.kind === "task" && String(linked.id || "") === String(task.id);
     const topicChips = resolveLinkedTopics(task.topicIds, state.topics)
       .map((topic) => {
         const title = String(topic.title || "").trim() || "Untitled topic";
@@ -1237,7 +1227,10 @@ export async function initTasksTool(deps, context = {}) {
     const chips = [
       subject ? `<span class="task-chip subject">${escapeHtml(subject)}</span>` : "",
       topicChips,
-      importance ? `<span class="task-chip importance-${escapeHtml(normalizeImportance(task.importance))}">${escapeHtml(importance)}</span>` : "",
+      isWorkingNow ? `<span class="task-chip focus-now"><i class="fa-solid fa-crosshairs" aria-hidden="true"></i>Working now</span>` : "",
+      task.primary === true ? `<span class="task-chip primary"><i class="fa-solid fa-thumbtack" aria-hidden="true"></i>Primary</span>` : "",
+      laterLabel ? `<span class="task-chip later"><i class="fa-solid fa-clock" aria-hidden="true"></i>Back ${escapeHtml(laterLabel)}</span>` : "",
+      later && laterCount > 0 ? `<span class="task-chip later-count">Deferred ${laterCount}×</span>` : "",
       effort ? `<span class="task-chip effort">${escapeHtml(effort)}</span>` : "",
       estimate ? `<span class="task-chip estimate"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i>${escapeHtml(estimate)}</span>` : "",
       tracked ? `<span class="task-chip tracked"><i class="fa-solid fa-stopwatch" aria-hidden="true"></i>${escapeHtml(tracked)}</span>` : "",
@@ -1268,6 +1261,9 @@ export async function initTasksTool(deps, context = {}) {
       ? `Log progress for ${task.title}: ${taskProgress.done} of ${taskProgress.total} ${taskProgress.unit}, ${progressPct}%`
       : "";
     const progressAriaText = taskProgress ? `${progressText}, ${progressPct}%` : "";
+    const progressStepLabel = (delta) => taskProgress
+      ? `${delta > 0 ? "Increase" : "Decrease"} progress for ${task.title} by 1 ${taskProgress.unit}`
+      : "";
     const progressHtml = taskProgress
       ? `<div class="task-progress">
           <button type="button" class="task-progress-open" data-action="log-progress" aria-label="${escapeHtml(progressActionLabel)}" title="Log progress">
@@ -1280,6 +1276,10 @@ export async function initTasksTool(deps, context = {}) {
             </span>
             <span class="task-progress-text">${escapeHtml(progressText)}</span>
           </button>
+          <span class="task-progress-stepper" role="group" aria-label="Quick progress">
+            <button type="button" class="task-progress-step" data-action="progress-step" data-progress-delta="-1" aria-label="${escapeHtml(progressStepLabel(-1))}" title="−1"${taskProgress.done <= 0 ? " disabled" : ""}>−1</button>
+            <button type="button" class="task-progress-step" data-action="progress-step" data-progress-delta="1" aria-label="${escapeHtml(progressStepLabel(1))}" title="+1"${taskProgress.done >= taskProgress.total ? " disabled" : ""}>+1</button>
+          </span>
           <button type="button" class="tasks-link-btn task-progress-log" data-action="log-progress" aria-label="${escapeHtml(progressActionLabel)}">Log progress</button>
         </div>`
       : "";
@@ -1296,7 +1296,7 @@ export async function initTasksTool(deps, context = {}) {
         </div>`
       : "";
 
-    return `<article class="task-row${task.done ? " done" : ""}" data-task-id="${escapeHtml(task.id)}">
+    return `<article class="task-row${task.done ? " done" : ""}${isSelected ? " is-selected" : ""}${isWorkingNow ? " is-working" : ""}" data-task-id="${escapeHtml(task.id)}" tabindex="0">
       <button type="button" class="task-check" data-action="toggle" aria-label="${task.done ? "Mark incomplete" : "Mark complete"}" aria-pressed="${task.done}">
         <i class="fa-solid fa-check" aria-hidden="true"></i>
       </button>
@@ -1308,9 +1308,22 @@ export async function initTasksTool(deps, context = {}) {
         ${linksHtml}
         ${progressHtml}
         ${subtasksHtml}
+        ${isSelected && !task.done && !later ? `
+          <div class="task-focus-bar" aria-label="Task actions">
+            <button type="button" class="task-focus-btn primary" data-action="start-timer-task"><i class="fa-solid fa-crosshairs" aria-hidden="true"></i>${isWorkingNow ? "Working now" : "Work on now"}</button>
+            <button type="button" class="task-focus-btn" data-action="toggle-primary-task" aria-pressed="${task.primary === true ? "true" : "false"}"><i class="fa-solid fa-thumbtack" aria-hidden="true"></i>${task.primary === true ? "Pinned to Focus" : "Pin to Focus"}</button>
+            <button type="button" class="task-focus-btn" data-action="edit"><i class="fa-solid fa-pen" aria-hidden="true"></i>Edit</button>
+          </div>` : ""}
       </div>
       <div class="task-row-actions">
-        <button type="button" class="task-icon-btn" data-action="start-timer-task" title="Start timer" aria-label="Start timer for ${escapeHtml(task.title)}"><i class="fa-solid fa-stopwatch" aria-hidden="true"></i></button>
+        ${later ? `
+          <button type="button" class="task-icon-btn" data-action="restore-later" title="Restore from Later" aria-label="Restore ${escapeHtml(task.title)} from Later"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i></button>
+          <button type="button" class="task-icon-btn" data-action="later-again" title="Push later again" aria-label="Defer ${escapeHtml(task.title)} again"><i class="fa-solid fa-forward-step" aria-hidden="true"></i></button>
+        ` : `
+          <button type="button" class="task-icon-btn" data-action="toggle-primary-task" title="${task.primary === true ? "Unpin (secondary)" : "Pin as primary"}" aria-label="${task.primary === true ? "Unpin primary" : "Pin as primary"}" aria-pressed="${task.primary === true ? "true" : "false"}"><i class="fa-solid fa-thumbtack" aria-hidden="true"></i></button>
+          <button type="button" class="task-icon-btn" data-action="start-timer-task" title="Work on now" aria-label="Work on now: ${escapeHtml(task.title)}"><i class="fa-solid fa-crosshairs" aria-hidden="true"></i></button>
+          <button type="button" class="task-icon-btn" data-action="later-task" title="Move to Later" aria-label="Move ${escapeHtml(task.title)} to Later"><i class="fa-solid fa-clock" aria-hidden="true"></i></button>
+        `}
         <button type="button" class="task-icon-btn" data-action="edit" title="Edit task" aria-label="Edit ${escapeHtml(task.title)}"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>
         <button type="button" class="task-icon-btn danger" data-action="delete" title="Delete task" aria-label="Delete ${escapeHtml(task.title)}"><i class="fa-solid fa-trash" aria-hidden="true"></i></button>
       </div>
@@ -1322,7 +1335,6 @@ export async function initTasksTool(deps, context = {}) {
     const subject = subjectLabelFor(commitment);
     const done = status === "done";
     const dueLabel = done ? "Done today" : "Due today";
-    const importance = importanceLabel(commitment.importance);
     const effort = effortLevelLabel(commitment.effortLevel);
     const estimate = formatEstimateMinutes(commitment.estimateMinutes);
     const estimateHint = !done ? formatEstimateSuggestion(estimateSuggestionForRecord(commitment)) : "";
@@ -1330,7 +1342,6 @@ export async function initTasksTool(deps, context = {}) {
     const fixedTime = formatFixedTimeRangeLabel(commitment.recurrence?.startTime, commitment.recurrence?.endTime);
     const chips = [
       subject ? `<span class="task-chip subject">${escapeHtml(subject)}</span>` : "",
-      importance ? `<span class="task-chip importance-${escapeHtml(normalizeImportance(commitment.importance))}">${escapeHtml(importance)}</span>` : "",
       effort ? `<span class="task-chip effort">${escapeHtml(effort)}</span>` : "",
       estimate ? `<span class="task-chip estimate"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i>${escapeHtml(estimate)}</span>` : "",
       tracked ? `<span class="task-chip tracked"><i class="fa-solid fa-stopwatch" aria-hidden="true"></i>${escapeHtml(tracked)}</span>` : "",
@@ -1360,6 +1371,7 @@ export async function initTasksTool(deps, context = {}) {
         ${linksHtml}
       </div>
       <div class="task-row-actions">
+        <button type="button" class="task-icon-btn" data-action="toggle-primary-commitment" title="${commitment.primary === true ? "Unpin (secondary)" : "Pin as primary"}" aria-label="${commitment.primary === true ? "Unpin primary" : "Pin as primary"}" aria-pressed="${commitment.primary === true ? "true" : "false"}"><i class="fa-solid fa-thumbtack" aria-hidden="true"></i></button>
         <button type="button" class="task-icon-btn" data-action="start-timer-commitment" title="Start timer" aria-label="Start timer for ${escapeHtml(commitment.title)}"><i class="fa-solid fa-stopwatch" aria-hidden="true"></i></button>
         ${done ? "" : `<button type="button" class="task-icon-btn" data-action="skip-commitment" title="Skip today" aria-label="Skip ${escapeHtml(commitment.title)} today"><i class="fa-solid fa-forward-step" aria-hidden="true"></i></button>`}
       </div>
@@ -1375,7 +1387,6 @@ export async function initTasksTool(deps, context = {}) {
     const week = summarizeWeek(commitment, todayKey);
     const rolling = summarizeCommitment(commitment, { todayKey, windowDays: 28 });
     const subject = subjectLabelFor(commitment);
-    const importance = importanceLabel(commitment.importance);
     const effort = effortLevelLabel(commitment.effortLevel);
     const estimate = formatEstimateMinutes(commitment.estimateMinutes);
     const fixedTime = formatFixedTimeRangeLabel(commitment.recurrence?.startTime, commitment.recurrence?.endTime);
@@ -1383,7 +1394,6 @@ export async function initTasksTool(deps, context = {}) {
     const tracked = formatTrackedMinutes(totalTrackedMinutes(commitment.timeEntries));
     const chips = [
       subject ? `<span class="task-chip subject">${escapeHtml(subject)}</span>` : "",
-      importance ? `<span class="task-chip importance-${escapeHtml(normalizeImportance(commitment.importance))}">${escapeHtml(importance)}</span>` : "",
       effort ? `<span class="task-chip effort">${escapeHtml(effort)}</span>` : "",
       estimate ? `<span class="task-chip estimate"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i>${escapeHtml(estimate)}</span>` : "",
       tracked ? `<span class="task-chip tracked"><i class="fa-solid fa-stopwatch" aria-hidden="true"></i>${escapeHtml(tracked)}</span>` : "",
@@ -1489,7 +1499,7 @@ export async function initTasksTool(deps, context = {}) {
       .map((commitment) => ({ commitment, status: occurrenceStatus(commitment, todayKey) }))
       .filter((row) => row.status === "due" || row.status === "done")
       .filter((row) => {
-        if (state.filter === "open") return row.status === "due";
+        if (state.filter === "open" || state.filter === "focus") return row.status === "due";
         if (state.filter === "done") return row.status === "done";
         return true;
       })
@@ -1506,12 +1516,27 @@ export async function initTasksTool(deps, context = {}) {
       .filter((group) => group.tasks.length || group.commitments.length);
   }
 
+  function renderLater(todayKey) {
+    if (!el.later || !el.laterList) return;
+    const subject = state.subjectFilter;
+    const laterTasks = state.filter === "done"
+      ? []
+      : state.tasks
+        .filter((task) => task && isTaskLater(task, todayKey))
+        .filter((task) => !subject || task.subject === subject)
+        .sort(compareOpenTasks);
+    el.later.hidden = laterTasks.length === 0;
+    if (el.laterCount) el.laterCount.textContent = String(laterTasks.length);
+    el.laterList.innerHTML = laterTasks.map((task) => renderTask(task, todayKey, { later: true })).join("");
+  }
+
   function render() {
     if (!el.list) return;
     const todayKey = toDateKey();
     const groups = mergedGroups(todayKey);
     const openCount = countOpenTasks(state.tasks);
     const overdueCount = countOverdueTasks(state.tasks, todayKey);
+    const laterCount = countLaterTasks(state.tasks, todayKey);
     const dueRepeats = countDueCommitments(state.commitments, todayKey);
 
     if (el.meta) {
@@ -1519,6 +1544,7 @@ export async function initTasksTool(deps, context = {}) {
       if (openCount) parts.push(`${openCount} open`);
       if (dueRepeats) parts.push(`${dueRepeats} repeat${dueRepeats === 1 ? "" : "s"} today`);
       if (overdueCount) parts.push(`${overdueCount} overdue`);
+      if (laterCount) parts.push(`${laterCount} in Later`);
       el.meta.textContent = parts.length ? parts.join(" · ") : "All clear";
     }
     el.filters?.querySelectorAll("[data-filter]").forEach((button) => {
@@ -1543,10 +1569,50 @@ export async function initTasksTool(deps, context = {}) {
         }).join("")
       : emptyMarkup();
 
+    renderLater(todayKey);
     renderRecurring(todayKey);
   }
 
   // ---- Task actions --------------------------------------------------------
+  async function deferTaskRow(task) {
+    const todayKey = toDateKey();
+    const deferred = buildDeferredTask(task, todayKey);
+    const count = normalizeLaterCount(deferred.laterCount);
+    const days = laterBackoffDays(count);
+    try {
+      const updated = await addTask(deferred);
+      replaceTask(updated);
+      render();
+      const returnDate = effectiveLaterUntil(updated);
+      const dueSooner = returnDate && updated.laterUntil && returnDate < updated.laterUntil;
+      const returnLabel = returnDate ? formatDueLabel(returnDate, todayKey) : formatLaterBackoff(days);
+      setStatus(dueSooner
+        ? `Moved to Later — its due date brings it back ${returnLabel}.`
+        : `Moved to Later — back in ${formatLaterBackoff(days)} (${returnLabel}).`);
+      pushSystemMessage({
+        text: dueSooner
+          ? `"${updated.title || "Task"}" moved to Later; its due date brings it back ${returnLabel}.`
+          : `"${updated.title || "Task"}" moved to Later — back in ${formatLaterBackoff(days)}.`,
+        dedupeKey: `later-defer-${updated.id}-${updated.laterUntil}`,
+        tone: "info",
+        ttlMs: 9000
+      });
+    } catch {
+      setStatus("Could not move task to Later.", true);
+    }
+  }
+
+  async function restoreLaterRow(task) {
+    try {
+      const updated = await addTask(restoreTaskFromLater(task));
+      replaceTask(updated);
+      render();
+      setStatus("Restored from Later.");
+    } catch {
+      setStatus("Could not restore the task.", true);
+    }
+  }
+
   async function toggleTask(task) {
     const done = !task.done;
     const completedAt = done ? Date.now() : null;
@@ -1651,6 +1717,12 @@ export async function initTasksTool(deps, context = {}) {
   function handleCommitmentAction(action, commitmentId) {
     const commitment = state.commitments.find((item) => item.id === commitmentId);
     if (!commitment) return Promise.resolve();
+    if (action === "toggle-primary-commitment") {
+      return addCommitment({ ...commitment, primary: commitment.primary !== true }).then((updated) => {
+        state.commitments = state.commitments.map((item) => item.id === updated.id ? updated : item);
+        render();
+      }).catch(() => setStatus("Could not update priority.", true));
+    }
 
     if (action === "complete-commitment") return completeCommitmentRow(commitment);
     if (action === "skip-commitment") return skipCommitmentRow(commitment);
@@ -1736,6 +1808,57 @@ export async function initTasksTool(deps, context = {}) {
     }, 0);
   }
 
+  async function saveProgressUpdate(task, result, { announce = true, focusRestore = "progress", focusStepDelta = 0 } = {}) {
+    if (!task || !result || result.invalid || !result.progress) return false;
+    const nextProgress = result.progress;
+    const nextDone = nextProgress.done;
+    const becameDone = nextDone === nextProgress.total && !task.done;
+    const patch = {
+      ...task,
+      progress: nextProgress,
+      done: (nextDone === nextProgress.total) ? true : !!task.done,
+      completedAt: (nextDone === nextProgress.total) ? (task.completedAt || Date.now()) : (task.completedAt || null)
+    };
+    try {
+      const updated = await addTask(patch);
+      replaceTask(updated);
+      render();
+      if (focusRestore) {
+        const focusTarget = focusRestore === "step"
+          ? (el.list?.querySelector(`[data-task-id="${cssEscape(updated.id)}"] [data-progress-delta="${focusStepDelta}"]:not([disabled])`)
+            || el.list?.querySelector(`[data-task-id="${cssEscape(updated.id)}"] .task-progress-step:not([disabled])`)
+            || el.list?.querySelector(`[data-task-id="${cssEscape(updated.id)}"] [data-action="log-progress"]`))
+          : (el.list?.querySelector(`[data-task-id="${cssEscape(updated.id)}"] [data-action="log-progress"]`)
+            || el.list?.querySelector(`[data-task-id="${cssEscape(updated.id)}"] [data-action="edit"]`));
+        focusTarget?.focus?.();
+      }
+      if (becameDone && typeof onTopicActivity === "function") {
+        try {
+          const event = buildTaskMaintenanceEvent(updated, { now: updated.completedAt || Date.now(), topics: state.topics });
+          if (event) await Promise.resolve(onTopicActivity(event));
+        } catch (err) {
+          console.warn("[Tasks] Topic maintenance hook failed:", err);
+        }
+      }
+      if (announce) setStatus(becameDone ? "Task completed." : "Progress updated.");
+      return true;
+    } catch {
+      setStatus("Could not update progress.", true);
+      return false;
+    }
+  }
+
+  async function stepTaskProgress(task, delta) {
+    const step = delta > 0 ? 1 : -1;
+    // Read the latest stored record so rapid clicks accumulate correctly.
+    const current = state.tasks.find((item) => item.id === task.id) || task;
+    const currentProgress = normalizeTaskProgress(current.progress);
+    if (!currentProgress) return;
+    const result = applyProgressUpdate(currentProgress, { mode: "set", amount: currentProgress.done + step });
+    if (!result.changed) return;
+    await saveProgressUpdate(current, result, { focusRestore: "step", focusStepDelta: step });
+  }
+
   async function applyProgressDialog() {
     const taskId = state.progressDialogTaskId;
     const task = state.tasks.find((item) => item.id === taskId);
@@ -1756,36 +1879,8 @@ export async function initTasksTool(deps, context = {}) {
       return;
     }
 
-    const nextProgress = result.progress;
-    const nextDone = nextProgress.done;
-    const becameDone = nextDone === nextProgress.total && !task.done;
-    const patch = {
-      ...task,
-      progress: nextProgress,
-      done: (nextDone === nextProgress.total) ? true : !!task.done,
-      completedAt: (nextDone === nextProgress.total) ? (task.completedAt || Date.now()) : (task.completedAt || null)
-    };
-
-    try {
-      const updated = await addTask(patch);
-      replaceTask(updated);
-      closeProgressDialog({ restoreFocus: false });
-      render();
-      const focusTarget = el.list?.querySelector(`[data-task-id="${cssEscape(updated.id)}"] [data-action="log-progress"]`)
-        || el.list?.querySelector(`[data-task-id="${cssEscape(updated.id)}"] [data-action="edit"]`);
-      focusTarget?.focus?.();
-      if (becameDone && typeof onTopicActivity === "function") {
-        try {
-          const event = buildTaskMaintenanceEvent(updated, { now: updated.completedAt || Date.now(), topics: state.topics });
-          if (event) await Promise.resolve(onTopicActivity(event));
-        } catch (err) {
-          console.warn("[Tasks] Topic maintenance hook failed:", err);
-        }
-      }
-      setStatus(becameDone ? "Task completed." : "Progress updated.");
-    } catch {
-      setStatus("Could not update progress.", true);
-    }
+    closeProgressDialog({ restoreFocus: false });
+    await saveProgressUpdate(task, result, { focusRestore: "progress" });
   }
 
   // ---- Events --------------------------------------------------------------
@@ -1923,9 +2018,39 @@ export async function initTasksTool(deps, context = {}) {
     render();
   });
 
+  const WORK_ON_NOW_HINT_KEY = "neuronet:tasks-work-on-now-hint:v1";
+  function maybeShowWorkOnNowHint() {
+    try { if (localStorage.getItem(WORK_ON_NOW_HINT_KEY) === "1") return; } catch { return; }
+    try { localStorage.setItem(WORK_ON_NOW_HINT_KEY, "1"); } catch {}
+    pushSystemMessage({
+      text: "Work on now opens the Timer and links this task, so your focused time is tracked.",
+      dedupeKey: "tasks-work-on-now-hint",
+      tone: "info",
+      sticky: true
+    });
+  }
+  el.list.addEventListener("pointerover", (event) => {
+    const btn = event.target.closest('[data-action="start-timer-task"]');
+    if (!btn) return;
+    maybeShowWorkOnNowHint();
+  });
+  el.list.addEventListener("focusin", (event) => {
+    const btn = event.target.closest('[data-action="start-timer-task"]');
+    if (!btn) return;
+    maybeShowWorkOnNowHint();
+  });
+
   el.list.addEventListener("click", (event) => {
     const actionEl = event.target.closest("[data-action]");
-    if (!actionEl) return;
+    if (!actionEl) {
+      const row = event.target.closest("[data-task-id]");
+      if (!row || event.target.closest("input,textarea,select,a,label")) return;
+      const taskId = row.dataset.taskId || "";
+      if (!taskId) return;
+      state.selectedTaskId = state.selectedTaskId === taskId ? "" : taskId;
+      render();
+      return;
+    }
     const commitmentRow = actionEl.closest("[data-commitment-id]");
     if (commitmentRow) {
       handleCommitmentAction(actionEl.dataset.action, commitmentRow.dataset.commitmentId);
@@ -1939,16 +2064,41 @@ export async function initTasksTool(deps, context = {}) {
 
     const action = actionEl.dataset.action;
     if (action === "toggle") toggleTask(task);
+    else if (action === "toggle-primary-task") {
+      addTask({ ...task, primary: task.primary !== true }).then((updated) => {
+        replaceTask(updated);
+        render();
+      }).catch(() => setStatus("Could not update priority.", true));
+    }
     else if (action === "start-timer-task") {
       const subtasks = normalizeTaskProgress(task.progress) ? [] : normalizeSubtasks(task.subtasks, makeLinkId);
+      state.selectedTaskId = task.id;
       startTimerFor("task", task, nextIncompleteSubtask(subtasks));
+      render();
     }
     else if (action === "log-progress") openProgressDialog(task);
+    else if (action === "progress-step") { void stepTaskProgress(task, Number(actionEl.dataset.progressDelta) || 0); }
+    else if (action === "later-task" || action === "later-again") { void deferTaskRow(task); }
+    else if (action === "restore-later") { void restoreLaterRow(task); }
     else if (action === "edit") {
       beginEditTask(task);
     } else if (action === "delete") {
       deleteTaskRow(task);
     }
+  });
+
+  el.laterList?.addEventListener("click", (event) => {
+    const actionEl = event.target.closest("[data-action]");
+    if (!actionEl) return;
+    const row = actionEl.closest("[data-task-id]");
+    if (!row) return;
+    const task = state.tasks.find((item) => item.id === row.dataset.taskId);
+    if (!task) return;
+    const action = actionEl.dataset.action;
+    if (action === "restore-later") void restoreLaterRow(task);
+    else if (action === "later-again") void deferTaskRow(task);
+    else if (action === "delete") deleteTaskRow(task);
+    else if (action === "edit") beginEditTask(task);
   });
 
   el.list.addEventListener("change", async (event) => {
@@ -2025,7 +2175,6 @@ export async function initTasksTool(deps, context = {}) {
     state.commitments = commitments || [];
     state.subjects = (subjects || []).slice().sort(compareSubjectRecords);
     state.topics = Array.isArray(topics) ? topics : [];
-    state.objectives = loadObjectives();
     if (state.subjectFilter && !state.subjects.some((item) => item.key === state.subjectFilter)) {
       state.subjectFilter = "";
     }
@@ -2033,6 +2182,7 @@ export async function initTasksTool(deps, context = {}) {
       el.filterSubject.innerHTML = subjectOptions("", "All subjects");
       el.filterSubject.value = state.subjectFilter;
     }
+    maybeNotifyReturnedLaterTasks(state.tasks, toDateKey());
     // Do not rebuild an open edit form underneath the user; its save uses
     // the refreshed record, so timer-logged time still survives the save.
     if (state.editingTaskId || state.editingCommitmentId) return;
@@ -2040,7 +2190,6 @@ export async function initTasksTool(deps, context = {}) {
       el.quickSubject.innerHTML = subjectOptions(state.subjectFilter);
       el.quickSubject.value = state.subjectFilter;
     }
-    syncObjectiveSelect("");
     syncQuickTopicPicker();
     render();
   }
@@ -2075,6 +2224,7 @@ export async function initTasksTool(deps, context = {}) {
     if (el.quickWeekdays) el.quickWeekdays.innerHTML = weekdayChips([]);
     updateQuickRepeatUi();
     syncQuickTopicPicker({ preserveSelection: false });
+    maybeNotifyReturnedLaterTasks(state.tasks, toDateKey());
     render();
     if (context.intent === "habit") {
       setQuickRepeat("weekly");

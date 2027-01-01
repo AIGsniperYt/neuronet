@@ -26,6 +26,7 @@ import { initQuestionsTool } from "./tools/questionsTool.js";
 import { initErrorLogTool } from "./tools/errorLogTool.js";
 import { initDataObservatory } from "./tools/dataObservatory.js";
 import { initTimerDock } from "./timerDock.js";
+import { maybeNotifyReturnedLaterTasks } from "./tools/laterNotices.js";
 import { createTimerStore } from "./timerEngine.js";
 import { SIDEBAR_VISIBILITIES, initSidebarMode, isHoverMode, sidebarVisibilityMode } from "./sidebarMode.js";
 import { buildDailyPlan } from "./tools/planModel.js";
@@ -399,7 +400,11 @@ const tools = {
     file: "timer.html",
     init: () => initTimerTool({
       store: timerStore,
-      onMinimise: () => minimiseCurrentTool()
+      onMinimise: () => minimiseCurrentTool(),
+      getAllTasks,
+      addTask,
+      getAllTopics,
+      onTopicActivity: handleTopicMaintenanceEvent
     })
   },
   // STUB: journal persistence is IndexedDB today, planned move to PC/file
@@ -3677,6 +3682,18 @@ document.addEventListener("DOMContentLoaded", async () => {
   await initDB();
   DB_READY = true;
   resolveDbReady();
+
+  async function checkLaterReturns() {
+    try {
+      const tasks = await getAllTasks();
+      maybeNotifyReturnedLaterTasks(tasks, toDateKey());
+    } catch {}
+  }
+  window.setTimeout(() => { void checkLaterReturns(); }, 1200);
+  window.setInterval(() => { void checkLaterReturns(); }, 15 * 60 * 1000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") void checkLaterReturns();
+  });
 
   // Cards are the study source of truth. Legacy quote/cue pairs are optional
   // context only; they are never auto-converted into cards.

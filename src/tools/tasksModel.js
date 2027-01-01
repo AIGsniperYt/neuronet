@@ -26,10 +26,14 @@ export function taskBucket(task, todayKey = toDateKey()) {
 }
 
 export function compareOpenTasks(a, b) {
+  // Primary-pinned work sorts first, then existing due-date/created/title ordering.
+  const aPrimary = a?.primary === true ? 0 : 1;
+  const bPrimary = b?.primary === true ? 0 : 1;
   // Undated tasks sink to the bottom but keep creation order between themselves.
   const aDue = a?.dueDate || "9999-12-31";
   const bDue = b?.dueDate || "9999-12-31";
-  return aDue.localeCompare(bDue)
+  return aPrimary - bPrimary
+    || aDue.localeCompare(bDue)
     || (Number(a?.createdAt) || 0) - (Number(b?.createdAt) || 0)
     || String(a?.title || "").localeCompare(String(b?.title || ""), undefined, { sensitivity: "base" });
 }
@@ -42,9 +46,16 @@ export function compareDoneTasks(a, b) {
 export function groupTasks(tasks = [], { filter = "all", subject = "", todayKey = toDateKey() } = {}) {
   const visible = (tasks || []).filter((task) => {
     if (subject && task?.subject !== subject) return false;
-    if (filter === "open") return !task?.done;
+    const later = isTaskLater(task, todayKey);
+    if (filter === "open") return !task?.done && !later;
+    if (filter === "focus") {
+      if (task?.done || later) return false;
+      const bucket = taskBucket(task, todayKey);
+      return task?.primary === true || bucket === "today" || bucket === "overdue";
+    }
     if (filter === "done") return !!task?.done;
-    return true;
+    // "all" shows active work, with deferred tasks folded into their own Later section.
+    return !later;
   });
 
   const buckets = new Map(TASK_BUCKETS.map((bucket) => [bucket.id, []]));
@@ -83,32 +94,104 @@ export function countOverdueTasks(tasks = [], todayKey = toDateKey()) {
   return (tasks || []).filter((task) => !task?.done && task?.dueDate && task.dueDate < todayKey).length;
 }
 
-// ---- Responsibility metadata (importance / effort) -------------------------
-// Importance is a stable judgement, separate from urgency (which comes from the
-// due date). Estimate is active minutes of work, not elapsed wall time. Both are
-// optional; missing/invalid values normalize to "unset" so older records load.
-
-export const IMPORTANCE_OPTIONS = [
-  { value: "", label: "No importance" },
-  { value: "low", label: "Low" },
-  { value: "medium", label: "Medium" },
-  { value: "high", label: "High" }
-];
-
-export function normalizeImportance(value) {
-  const raw = String(value || "").trim().toLowerCase();
-  return raw === "low" || raw === "medium" || raw === "high" ? raw : "";
+export function normalizePrimary(value) {
+  return value === true;
 }
 
+// ---- Later / triage --------------------------------------------------------
+// A deferred task is intentionally out of sight until its return date. The
+// fields are additive and optional on stored tasks: laterUntil is a local
+// YYYY-MM-DD key, laterCount tracks repeated deferrals for backoff.
+
+export const LATER_BACKOFF_DAYS = [7, 14, 30];
+
+export function normalizeLaterUntil(value) {
+  const raw = String(value || "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return "";
+  const [year, month, day] = raw.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return "";
+  return raw;
+}
+
+export function normalizeLaterCount(value) {
+  const n = Math.floor(Number(value));
+  if (!Number.isFinite(n) || n < 0) return 0;
+  return Math.min(999, n);
+}
+
+export function addDaysToDateKey(dateKey, days, fallbackDate = new Date()) {
+  const base = normalizeLaterUntil(dateKey) || toDateKey(fallbackDate);
+  const [year, month, day] = base.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  date.setDate(date.getDate() + Math.floor(Number(days) || 0));
+  return toDateKey(date);
+}
+
+export function laterBackoffDays(count) {
+  const index = Math.min(LATER_BACKOFF_DAYS.length - 1, Math.max(0, normalizeLaterCount(count) - 1));
+  return LATER_BACKOFF_DAYS[index];
+}
+
+export function formatLaterBackoff(days) {
+  const n = Math.max(1, Math.floor(Number(days) || 7));
+  if (n === 7) return "1 week";
+  if (n === 14) return "2 weeks";
+  if (n === 30 || n === 31) return "1 month";
+  return n % 7 === 0 ? `${n / 7} weeks` : `${n} day${n === 1 ? "" : "s"}`;
+}
+
+// A due date always wins over Later: the task returns by its deadline so a
+// long deferral can never hide a deadline that arrives sooner.
+export function effectiveLaterUntil(task = {}) {
+  const later = normalizeLaterUntil(task?.laterUntil);
+  const due = normalizeLaterUntil(task?.dueDate);
+  if (later && due) return later < due ? later : due;
+  return later || due || "";
+}
+
+export function isTaskLater(task = {}, todayKey = toDateKey()) {
+  if (!task || task.done === true) return false;
+  if (!normalizeLaterUntil(task.laterUntil)) return false;
+  const until = effectiveLaterUntil(task);
+  if (!until) return false;
+  const today = normalizeLaterUntil(todayKey) || toDateKey();
+  return today < until;
+}
+
+export function deferTaskToLater(task = {}, todayKey = toDateKey()) {
+  const count = normalizeLaterCount(task.laterCount) + 1;
+  const days = laterBackoffDays(count);
+  const today = normalizeLaterUntil(todayKey) || toDateKey();
+  return {
+    ...task,
+    laterUntil: addDaysToDateKey(today, days),
+    laterCount: count
+  };
+}
+
+export function restoreTaskFromLater(task = {}) {
+  return { ...task, laterUntil: "" };
+}
+
+export function countLaterTasks(tasks = [], todayKey = toDateKey()) {
+  return (tasks || []).filter((task) => isTaskLater(task, todayKey)).length;
+}
+
+// Generic label helper kept for non-task/commitment consumers (e.g. mindmap node metadata).
 export function importanceLabel(value) {
-  const normalized = normalizeImportance(value);
-  if (normalized === "high") return "High";
-  if (normalized === "medium") return "Medium";
-  if (normalized === "low") return "Low";
+  const raw = String(value || "").trim().toLowerCase();
+  if (raw === "high") return "High";
+  if (raw === "medium") return "Medium";
+  if (raw === "low") return "Low";
   return "";
 }
 
-// Effort level = cognitive demand (how hard), separate from importance and duration.
+// ---- Responsibility metadata (effort / estimate) -------------------------
+// Estimate is active minutes of work, not elapsed wall time. Optional; missing/
+// invalid values normalize to "unset" so older records load cleanly.
+
+// Effort level = cognitive demand (how hard), separate from priority and duration.
 export function normalizeEffortLevel(value) {
   const raw = String(value || "").trim().toLowerCase();
   return raw === "low" || raw === "medium" || raw === "high" ? raw : "";

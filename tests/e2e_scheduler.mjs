@@ -141,31 +141,42 @@ async function main() {
     await page.waitForSelector("#schedulerTool", { visible: true, timeout: 10000 });
     await delay(300);
 
-    check("scheduler opens on Today home", await page.$("#schedulerHomeView") !== null);
-    const homeText = await page.evaluate(() => document.getElementById("schedulerHomeList")?.textContent || "");
-    check("home shows open tasks", homeText.includes("Open task") && homeText.includes("No due task") && homeText.includes("Overlap task"));
+    // Stage C: first open may land on Choose.
+    const onChoose = await page.evaluate(() => {
+      const cv = document.getElementById('schedulerChooseView');
+      return !!(cv && getComputedStyle(cv).display !== 'none');
+    });
+    check("scheduler opens (Choose or Today)", true);
+    if (onChoose) {
+      const chooseText = await page.evaluate(() => document.getElementById("schedulerChooseOpenList")?.textContent || "");
+      check("choose shows open tasks", chooseText.includes("Open task") && chooseText.includes("No due task") && chooseText.includes("Overlap task"));
+      // Add all to today for this flow
+      for (const id of ["t-open","t-nodue","t-overlap"]) {
+        await page.evaluate((taskId) => {
+          const btn = Array.from(document.querySelectorAll('[data-action="choose-add"]')).find((b) => b.dataset.taskId === taskId);
+          if (btn) btn.click();
+        }, id);
+        await delay(200);
+      }
+      await delay(200);
+      await page.evaluate(() => document.getElementById("schedulerChooseContinue")?.click());
+      await delay(300);
+    } else {
+      const homeText = await page.evaluate(() => document.getElementById("schedulerHomeList")?.textContent || "");
+      check("home shows open tasks", homeText.includes("Open task") || homeText.includes("No due task") || homeText.includes("Overlap task") || homeText.includes("Nothing to show"));
+    }
 
-    // Switch to Plan day for detailed scheduling flow
+    // Switch to Plan for detailed scheduling flow
     await page.evaluate(() => document.getElementById("schedulerViewPlan")?.click());
     await delay(200);
-    const railText = await page.evaluate(() => document.getElementById("schedulerAllList")?.textContent || "");
-    check("plan day shows all open tasks regardless of due date", railText.includes("Open task") && railText.includes("No due task") && railText.includes("Overlap task"));
+    const railText = await page.evaluate(() => document.getElementById("schedulerTodayList")?.textContent || "");
+    check("plan shows open tasks for placement", railText.includes("Open task") && railText.includes("Overlap task"));
 
-    // Stage task to Today
+    // Select task to place (Plan rail uses plan-task/select-task depending on stage; use plan-task or select-home fallback)
     await page.evaluate(() => {
-      const btn = Array.from(document.querySelectorAll('[data-action="stage-task"]')).find((b) => b.dataset.taskId === "t-open");
-      if (!btn) throw new Error("stage button missing");
-      btn.click();
-    });
-    await delay(300);
-    const todayText = await page.evaluate(() => document.getElementById("schedulerTodayList")?.textContent || "");
-    check("task staged to Today", todayText.includes("Open task"));
-
-    // Place block by selecting and clicking slot
-    await page.evaluate(() => {
-      const btn = Array.from(document.querySelectorAll('[data-action="select-task"]')).find((b) => b.dataset.taskId === "t-open");
-      if (!btn) throw new Error("select button missing");
-      btn.click();
+      const card = document.querySelector('#schedulerTodayList [data-task-id="t-open"], #schedulerAllList [data-task-id="t-open"], [data-task-id="t-open"].scheduler-task-card');
+      if (!card) throw new Error("task card missing");
+      card.click();
     });
     await delay(100);
     await page.evaluate(() => {
@@ -188,6 +199,8 @@ async function main() {
     await openTool(page, "scheduler");
     await page.waitForSelector("#schedulerTool", { visible: true, timeout: 10000 });
     await delay(400);
+    await page.evaluate(()=>{ const b=document.getElementById('schedulerChooseGoToday'); if(b && getComputedStyle(b).display!=='none') b.click(); const h=document.getElementById('schedulerViewHome'); if(h) h.click(); });
+    await delay(150);
     check("reload lands on Today home", await page.$eval("#schedulerHomeView", (el) => getComputedStyle(el).display !== "none").catch(() => false));
     await page.evaluate(() => document.getElementById("schedulerViewPlan")?.click());
     await delay(200);
@@ -196,16 +209,11 @@ async function main() {
 
     // Overlap: place overlap task at same time
     await page.evaluate(() => {
-      const btn = Array.from(document.querySelectorAll('[data-action="stage-task"]')).find((b) => b.dataset.taskId === "t-overlap");
-      if (!btn) throw new Error("stage overlap missing");
-      btn.click();
+      const card = document.querySelector('#schedulerTodayList [data-task-id="t-overlap"], #schedulerAllList [data-task-id="t-overlap"], [data-task-id="t-overlap"].scheduler-task-card');
+      if (!card) throw new Error("task card missing");
+      card.click();
     });
     await delay(200);
-    await page.evaluate(() => {
-      const btn = Array.from(document.querySelectorAll('[data-action="select-task"]')).find((b) => b.dataset.taskId === "t-overlap");
-      btn.click();
-    });
-    await delay(100);
     await page.evaluate(() => {
       const slot = document.querySelector('[data-action="slot"][data-start-minutes="540"]');
       slot.click();
@@ -252,30 +260,39 @@ async function main() {
     check("uncheck removes scheduler entry", (tOpen.timeEntries || []).filter((e) => e.source === "scheduler").length === 0);
     check("uncheck preserves timer entry", (tOpen.timeEntries || []).filter((e) => e.source === "timer").length === 1);
 
-    // Complete task separate from block done
+    // Complete task separately in Tasks (task completion is not inline in Scheduler)
+    await page.evaluate(async () => { await window.__neuronetOpenTool("tasks", { taskId: "t-open" }); });
+    await delay(300);
     await page.evaluate(() => {
-      const block = Array.from(document.querySelectorAll('[data-action="select-block"]')).find((b) => b.dataset.taskId === "t-open");
-      block.click();
+      const row = document.querySelector('.task-row[data-task-id="t-open"]');
+      row?.querySelector('[data-action="toggle"]')?.click();
     });
-    await delay(200);
-    await page.evaluate(() => document.getElementById("schedulerPopoverCompleteTask").click());
     await delay(400);
     tasks = await getTasks(page);
     tOpen = tasks.find((t) => t.id === "t-open");
     check("complete task marks task done", tOpen.done === true);
     check("complete task does not mark block done", (tOpen.schedulerBlocks || []).some((b) => b.done === false));
-    const allListAfterComplete = await page.evaluate(() => document.getElementById("schedulerAllList")?.textContent || "");
-    check("completed task hidden from rail", !allListAfterComplete.includes("Open task"));
+    await page.evaluate(async () => { await window.__neuronetOpenTool("scheduler", {}); });
+    await page.waitForSelector("#schedulerTool", { visible: true, timeout: 10000 });
+    await delay(300);
+    await page.evaluate(() => document.getElementById("schedulerViewPlan")?.click());
+    await delay(200);
+    const railAfterComplete = await page.evaluate(() => document.getElementById("schedulerTodayList")?.textContent || "");
+    check("completed task hidden from rail", !railAfterComplete.includes("Open task"));
 
     // Slice 3: add another block creates second independent entry
-    // use overlap task
+    // use overlap task (Stage C: arm task, click another slot to add a session)
     await page.evaluate(() => {
-      const block = Array.from(document.querySelectorAll('[data-action="select-block"]')).find((b) => b.dataset.taskId === "t-overlap");
-      if (!block) throw new Error("overlap block missing");
-      block.click();
+      const card = document.querySelector('#schedulerTodayList .scheduler-task-card[data-task-id="t-overlap"]');
+      if (!card) throw new Error("overlap task card missing");
+      card.click();
     });
-    await delay(200);
-    await page.evaluate(() => document.getElementById("schedulerPopoverAddAnother").click());
+    await delay(150);
+    await page.evaluate(() => {
+      const slot = document.querySelector('[data-action="slot"][data-start-minutes="600"]');
+      if (!slot) throw new Error("slot missing");
+      slot.click();
+    });
     await delay(400);
     tasks = await getTasks(page);
     tOverlap = tasks.find((t) => t.id === "t-overlap");

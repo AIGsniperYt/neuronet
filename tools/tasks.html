@@ -681,20 +681,11 @@
     .task-chip.skipped,
     .task-chip.paused { color: var(--text-muted); }
 
-    .task-chip.importance-high::before,
-    .task-chip.importance-medium::before,
-    .task-chip.importance-low::before {
-      content: "";
-      flex: 0 0 auto;
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--text-muted);
+    .task-chip.primary {
+      color: var(--accent);
+      border-color: rgba(var(--accent-rgb), 0.35);
+      background: rgba(var(--accent-rgb), 0.08);
     }
-
-    .task-chip.importance-high::before { background: #e26d6d; }
-    .task-chip.importance-medium::before { background: #d9a23a; }
-    .task-chip.importance-low::before { background: #6fa8d6; }
 
     .task-chip.estimate { color: var(--text-muted); }
     .task-chip.effort { color: var(--text-muted); }
@@ -987,6 +978,38 @@
       padding: 4px 0;
       font-size: var(--text-xs, 0.76rem);
     }
+    .task-progress-stepper {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .task-progress-step {
+      min-width: 30px;
+      padding: 4px 7px;
+      border: 1px solid rgba(var(--overlay-rgb), 0.14);
+      border-radius: 8px;
+      background: var(--field-surface-soft);
+      color: var(--text-muted);
+      font: inherit;
+      font-size: var(--text-xs, 0.76rem);
+      font-weight: 600;
+      line-height: 1.2;
+      cursor: pointer;
+      transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+    }
+    .task-progress-step:hover:not(:disabled) {
+      border-color: rgba(var(--accent-rgb), 0.4);
+      background: rgba(var(--accent-rgb), 0.1);
+      color: var(--text-main);
+    }
+    .task-progress-step:focus-visible {
+      outline: 2px solid rgba(var(--accent-rgb), 0.45);
+      outline-offset: 2px;
+    }
+    .task-progress-step:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
 
     .tasks-progress-dialog .modal-content { max-width: 420px; }
     .tasks-progress-dialog-modes {
@@ -1024,6 +1047,12 @@
       color: var(--text-muted);
       text-decoration: line-through;
     }
+    .task-chip.later { color: var(--accent); border-color: rgba(var(--accent-rgb), 0.35); background: rgba(var(--accent-rgb), 0.08); }
+    .task-chip.later-count { color: var(--text-muted); }
+    .tasks-later[hidden] { display: none; }
+    .tasks-later-note { margin: 0; padding: 0 12px 8px; color: var(--text-muted); font-size: var(--text-sm, 0.84rem); }
+    .tasks-later-list { padding-bottom: 12px; }
+
     @media (max-width: 600px) {
       .tasks-subtask-add { grid-template-columns: 1fr; }
     }
@@ -1042,6 +1071,38 @@
 
     .task-row:hover .task-row-actions,
     .task-row:focus-within .task-row-actions { opacity: 1; }
+
+    .task-row.is-selected {
+      border-color: rgba(var(--accent-rgb), 0.42);
+      background: rgba(var(--accent-rgb), 0.06);
+      box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.16);
+    }
+    .task-row.is-working { border-left: 3px solid rgba(var(--accent-rgb), 0.7); }
+    .task-chip.focus-now { color: var(--accent); border-color: rgba(var(--accent-rgb), 0.35); background: rgba(var(--accent-rgb), 0.1); }
+    .task-focus-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed rgba(var(--overlay-rgb), 0.12);
+    }
+    .task-focus-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 11px;
+      border: 1px solid rgba(var(--overlay-rgb), 0.14);
+      border-radius: 9px;
+      background: rgba(var(--overlay-rgb), 0.04);
+      color: var(--text-main);
+      font: inherit;
+      font-size: var(--text-sm, 0.82rem);
+      cursor: pointer;
+    }
+    .task-focus-btn:hover { border-color: rgba(var(--accent-rgb), 0.4); color: var(--accent); background: rgba(var(--accent-rgb), 0.08); }
+    .task-focus-btn.primary { border-color: rgba(var(--accent-rgb), 0.35); background: rgba(var(--accent-rgb), 0.1); color: var(--accent); font-weight: 600; }
+    .task-focus-btn i { font-size: 0.85em; }
 
     .task-icon-btn {
       display: inline-flex;
@@ -1306,13 +1367,11 @@
             <input id="tasksQuickEnd" class="tasks-field" type="date" aria-label="Repeat until">
           </label>
           <label class="tasks-more-field">
-            <span class="tasks-more-label">Importance</span>
-            <select id="tasksQuickImportance" class="tasks-field" aria-label="Importance">
-              <option value="">Not set</option>
-              <option value="low">Low</option>
-              <option value="medium">Medium</option>
-              <option value="high">High</option>
-            </select>
+            <span class="tasks-more-label">Priority</span>
+            <label style="display:flex;align-items:center;gap:8px;min-height:40px;">
+              <input id="tasksQuickPrimary" type="checkbox" aria-label="Mark as primary">
+              <span>Primary</span>
+            </label>
           </label>
           <label class="tasks-more-field">
             <span class="tasks-more-label">Effort level</span>
@@ -1334,10 +1393,7 @@
             <span class="tasks-more-label">Subject</span>
             <select id="tasksQuickSubject" class="tasks-field" aria-label="Subject"></select>
           </label>
-          <label class="tasks-more-field">
-            <span class="tasks-more-label">Objective</span>
-            <select id="tasksQuickObjective" class="tasks-field" aria-label="Objective"></select>
-          </label>
+
           <div class="tasks-more-field tasks-more-field-full tasks-topic-picker" id="tasksQuickTopicField">
             <span class="tasks-more-label">Topics <span class="tasks-more-optional">(optional)</span></span>
             <div id="tasksQuickTopicList" class="tasks-topic-picker-list" aria-label="Topics for this task"></div>
@@ -1442,6 +1498,7 @@
       <div id="tasksFilters" class="tasks-filters" role="group" aria-label="Filter tasks">
         <button type="button" class="tasks-filter-btn" data-filter="all">All</button>
         <button type="button" class="tasks-filter-btn active" data-filter="open">Open</button>
+        <button type="button" class="tasks-filter-btn" data-filter="focus" title="Primary, today, and overdue work">Focus</button>
         <button type="button" class="tasks-filter-btn" data-filter="done">Done</button>
       </div>
       <label class="tasks-filter-subject">
@@ -1452,6 +1509,16 @@
 
     <div id="tasksStatus" class="tasks-status" role="status" aria-live="polite"></div>
     <div id="tasksList" class="tasks-list"></div>
+
+    <details id="tasksLater" class="tasks-later tasks-recurring" hidden>
+      <summary>
+        <span class="tasks-recurring-title"><i class="fa-solid fa-clock" aria-hidden="true"></i>Later</span>
+        <span id="tasksLaterCount" class="tasks-recurring-count">0</span>
+        <i class="fa-solid fa-chevron-down tasks-recurring-chevron" aria-hidden="true"></i>
+      </summary>
+      <p class="tasks-later-note">Out of sight until its return date. Due dates bring tasks back sooner.</p>
+      <div id="tasksLaterList" class="tasks-group-list tasks-later-list"></div>
+    </details>
 
     <details id="tasksRecurring" class="tasks-recurring">
       <summary>

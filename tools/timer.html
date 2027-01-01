@@ -230,6 +230,37 @@
     }
     .timer-linked-clear:hover { color: var(--text-main); }
 
+    .timer-linked-task {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      width: min(460px, 100%);
+      padding: 10px 12px;
+      border: 1px solid rgba(var(--accent-rgb), 0.22);
+      border-radius: 12px;
+      background: rgba(var(--accent-rgb), 0.05);
+    }
+    .timer-linked-task[hidden] { display: none !important; }
+    .timer-linked-task-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 6px 12px; color: var(--text-muted); font-size: var(--text-sm, 0.86rem); text-align: center; }
+    .timer-linked-task-progress { color: var(--text-main); font-weight: 650; }
+    .timer-linked-task.is-done { opacity: 0.78; }
+    .timer-linked-task-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; }
+    .timer-linked-step, .timer-linked-done {
+      padding: 5px 11px;
+      border: 1px solid rgba(var(--overlay-rgb), 0.16);
+      border-radius: 999px;
+      background: rgba(var(--overlay-rgb), 0.04);
+      color: var(--text-main);
+      font: inherit;
+      font-size: var(--text-sm, 0.82rem);
+      cursor: pointer;
+    }
+    .timer-linked-step:hover, .timer-linked-done:hover { border-color: rgba(var(--accent-rgb), 0.45); color: var(--accent); }
+    .timer-linked-step:disabled { opacity: 0.4; cursor: not-allowed; }
+    .timer-linked-step[hidden] { display: none !important; }
+    .timer-linked-done { border-color: rgba(var(--accent-rgb), 0.35); color: var(--accent); }
+
     .timer-config {
       width: min(560px, 100%);
       display: flex;
@@ -472,6 +503,18 @@
       <span class="timer-linked-label"><i class="fa-solid fa-link" aria-hidden="true"></i> Tracking for</span>
       <span id="timerLinkedTitle" class="timer-linked-title"></span>
       <button type="button" id="timerLinkedClear" class="timer-linked-clear">Unlink</button>
+    </div>
+
+    <div id="timerLinkedTask" class="timer-linked-task" hidden>
+      <div class="timer-linked-task-top">
+        <span id="timerLinkedTaskProgress" class="timer-linked-task-progress"></span>
+        <span id="timerLinkedTaskStatus" class="timer-linked-task-status"></span>
+      </div>
+      <div class="timer-linked-task-actions">
+        <button type="button" id="timerLinkedMinus" class="timer-linked-step" hidden aria-label="Decrease progress by 1">−1</button>
+        <button type="button" id="timerLinkedPlus" class="timer-linked-step" hidden aria-label="Increase progress by 1">+1</button>
+        <button type="button" id="timerLinkedDone" class="timer-linked-done">Mark done</button>
+      </div>
     </div>
 
     <section class="timer-config" id="timerConfig" aria-label="Timer setup">

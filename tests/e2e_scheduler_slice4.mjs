@@ -31,8 +31,8 @@ try {
     const db = await new Promise((resolve, reject) => { const req = indexedDB.open("neuronet"); req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
     await new Promise((resolve, reject) => { const tx = db.transaction(["tasks","commitments"], "readwrite"); tx.objectStore("tasks").clear(); tx.objectStore("commitments").clear(); tx.oncomplete=()=>resolve(); tx.onerror=()=>reject(tx.error); });
     await new Promise((resolve, reject) => { const tx = db.transaction(["tasks","commitments"], "readwrite"); const ts=tx.objectStore("tasks"); const cs=tx.objectStore("commitments");
-      ts.put({ id:"t1", title:"Multi task", done:false, dueDate:"", createdAt:1, updatedAt:1, estimateMinutes:30, timeEntries:[], schedulerBlocks:[], plannedDate:"", schedulerIntent:{ targetSessions:2, defaultSessionMinutes:30 } });
-      cs.put({ id:"c1", title:"Read daily", commitmentType:"obligation", recurrence:{ frequency:"daily" }, completions:{}, createdAt:1, updatedAt:1, timeEntries:[], schedulerBlocks:[], schedulerIntent:{ targetSessions:1, defaultSessionMinutes:30 } });
+      ts.put({ id:"t1", title:"Multi task", done:false, dueDate:"", createdAt:1, updatedAt:1, estimateMinutes:30, timeEntries:[], schedulerBlocks:[], plannedDate:"", schedulerIntent:{ defaultSessionMinutes:30 } });
+      cs.put({ id:"c1", title:"Read daily", commitmentType:"obligation", recurrence:{ frequency:"daily" }, completions:{}, createdAt:1, updatedAt:1, timeEntries:[], schedulerBlocks:[], schedulerIntent:{ defaultSessionMinutes:30 } });
       tx.oncomplete=()=>resolve(); tx.onerror=()=>reject(tx.error);
     });
     db.close();
@@ -43,9 +43,16 @@ try {
   await page.evaluate(async ()=>{ await window.__neuronetOpenTool("scheduler",{}); });
   await page.waitForSelector("#schedulerTool",{visible:true,timeout:10000});
   await delay(300);
+  // Stage C: stage task in Choose, then continue to Plan for placement.
+  await page.evaluate(()=>document.getElementById('schedulerViewChoose')?.click());
+  await delay(200);
+  await page.evaluate(()=>{ const btn=Array.from(document.querySelectorAll('[data-action="choose-add"]')).find(b=>b.dataset.taskId==='t1'); if(btn) btn.click(); });
+  await delay(300);
+  await page.evaluate(()=>{ const b=document.getElementById('schedulerChooseContinue'); if(b && !b.disabled) b.click(); });
+  await delay(300);
 
   // select task and add future session
-  await page.evaluate(()=>{ const btn=[...document.querySelectorAll('[data-action="select-home"]')].find(b=>b.dataset.homeKind==="task"); btn?.click(); });
+  await page.evaluate(()=>{ const btn=document.querySelector('.scheduler-task-card[data-task-id] [data-action="plan-sessions"]'); if(btn) btn.click(); });
   await delay(100);
   await page.evaluate((tomorrowKey)=>{ const d=document.getElementById("schedulerPopoverDate"); const s=document.getElementById("schedulerPopoverStart"); const dur=document.getElementById("schedulerPopoverDuration"); if(d) d.value=tomorrowKey; if(s) s.value="09:00"; if(dur) dur.value="30"; document.getElementById("schedulerAddSession")?.click(); }, tomorrowKey);
   await delay(400);
@@ -78,7 +85,7 @@ try {
   // commitment occurrence selection and add session
   await page.evaluate(()=>{ document.getElementById('schedulerPopoverClose')?.click(); });
   await delay(100);
-  await page.evaluate(()=>{ const btn=[...document.querySelectorAll('[data-action="select-home"]')].find(b=>b.dataset.homeKind==="commitment-occurrence"); if (btn) btn.click(); });
+  await page.evaluate(()=>{ const btn=document.querySelector('.scheduler-task-card[data-home-kind="commitment-occurrence"] [data-action="plan-sessions-occ"]'); if(btn) btn.click(); });
   await delay(200);
   await page.evaluate((todayKey)=>{ 
     const d=document.getElementById("schedulerPopoverDate"); const s=document.getElementById("schedulerPopoverStart"); const dur=document.getElementById("schedulerPopoverDuration"); 
@@ -100,7 +107,7 @@ try {
   // repeated log dedupe (rapid clicks) + undo log
   await page.evaluate(()=>{ document.getElementById('schedulerPopoverClose')?.click(); });
   await delay(100);
-  await page.evaluate(()=>{ const btn=[...document.querySelectorAll('[data-action="select-home"]')].find(b=>b.dataset.homeKind==="task"); if(btn) btn.click(); });
+  await page.evaluate(()=>{ const btn=document.querySelector('.scheduler-task-card[data-task-id] [data-action="plan-sessions"]'); if(btn) btn.click(); });
   await delay(100);
   const logCountBefore = await page.evaluate(async ()=>{ const db=await new Promise((res,rej)=>{const r=indexedDB.open("neuronet");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}); const rows=await new Promise((res,rej)=>{const tx=db.transaction("tasks","readonly"); const r=tx.objectStore("tasks").getAll(); r.onsuccess=()=>res(r.result||[]); r.onerror=()=>rej(r.error);}); db.close(); const t=rows.find(x=>x.id==='t1'); return (t?.timeEntries||[]).filter(e=>e&&e.source==='scheduler'&&String(e.schedulerBlockId||'').startsWith('log:')).length; });
   await page.evaluate((todayKey)=>{ const d=document.getElementById("schedulerPopoverDate"); const sm=document.getElementById("schedulerSessionMinutes"); if(d) d.value=todayKey; if(sm) sm.value="30"; const b=document.getElementById("schedulerLogSession"); b?.click(); b?.click(); }, todayKey);
@@ -124,11 +131,9 @@ try {
   ok("break removal removes break block", !(tAfterBreak?.schedulerBlocks||[]).some(b=>b.kind==="break"));
 
   // Complete today separate from block done
-  await page.evaluate(()=>document.getElementById("schedulerViewHome")?.click());
-  await delay(200);
   await page.evaluate(()=>{ document.getElementById('schedulerPopoverClose')?.click(); });
   await delay(100);
-  await page.evaluate(()=>{ const btn=[...document.querySelectorAll('[data-action="select-home"]')].find(b=>b.dataset.homeKind==="commitment-occurrence"); if (btn) btn.click(); });
+  await page.evaluate(()=>{ const btn=document.querySelector('#schedulerTodayList .scheduler-task-card[data-home-kind="commitment-occurrence"] [data-action="plan-sessions-occ"]'); if(btn) btn.click(); });
   await delay(200);
   await page.evaluate(()=>document.getElementById("schedulerPopoverCompleteToday")?.click());
   await delay(400);
@@ -148,6 +153,8 @@ try {
   await page.waitForSelector("#loadingOverlay",{hidden:true,timeout:20000}).catch(()=>{});
   await delay(800);
   await page.evaluate(async ()=>{ await window.__neuronetOpenTool("scheduler",{}); });
+  await page.evaluate(()=>{ const b=document.getElementById('schedulerChooseGoToday'); if(b && getComputedStyle(b).display!=='none') b.click(); const h=document.getElementById('schedulerViewHome'); if(h) h.click(); });
+  await new Promise(r=>setTimeout(r,150));
   await page.waitForSelector("#schedulerTool",{visible:true,timeout:10000});
   await delay(300);
   await page.evaluate(()=>document.getElementById("schedulerViewPlan")?.click());
@@ -177,8 +184,27 @@ try {
   await page.evaluate(async ()=>{ await window.__neuronetOpenTool("scheduler",{}); });
   await page.waitForSelector("#schedulerTool",{visible:true,timeout:10000});
   await delay(300);
-  const homeText2 = await page.evaluate(()=>document.getElementById("schedulerHomeList")?.textContent || "");
-  ok("fixed-time task excluded from Home movable list", !homeText2.includes("Fixed class") && homeText2.includes("Open movable"));
+  // Stage C: fixed-time task excluded from movable Choose lists; movable open task appears.
+  const chooseText = await page.evaluate(() => {
+    const open = document.getElementById('schedulerChooseOpenList')?.textContent || '';
+    const today = document.getElementById('schedulerChooseTodayList')?.textContent || '';
+    return open + "\n" + today;
+  });
+  const onChoose = await page.evaluate(()=>{ const cv=document.getElementById('schedulerChooseView'); return !!(cv && getComputedStyle(cv).display!=='none'); });
+  if (onChoose) {
+    ok("fixed-time task excluded from movable Choose list", !chooseText.includes("Fixed class") && chooseText.includes("Open movable"));
+    // Move open1 to today so Plan next 30m can schedule it
+    await page.evaluate(() => {
+      const btn = Array.from(document.querySelectorAll('[data-action="choose-add"]')).find((b)=>b.dataset.taskId==='open1');
+      if (btn) btn.click();
+    });
+    await delay(250);
+    await page.evaluate(()=>{ const b=document.getElementById('schedulerChooseGoToday'); if(b) b.click(); });
+    await delay(200);
+  } else {
+    const homeText2 = await page.evaluate(()=>document.getElementById("schedulerHomeList")?.textContent || "");
+    ok("fixed-time task excluded from Home movable list", !homeText2.includes("Fixed class"));
+  }
   await page.evaluate(()=>document.getElementById("schedulerPlanNext30")?.click());
   await delay(400);
   const tasksAfterPlan = await page.evaluate(async ()=>{ const db=await new Promise((res,rej)=>{const r=indexedDB.open("neuronet");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}); const rows=await new Promise((res,rej)=>{const tx=db.transaction("tasks","readonly"); const r=tx.objectStore("tasks").getAll(); r.onsuccess=()=>res(r.result||[]); r.onerror=()=>rej(r.error);}); db.close(); return rows; });

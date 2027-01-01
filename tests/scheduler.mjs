@@ -26,7 +26,6 @@ import {
   separateFixedAndFlexible,
   sessionProgress,
   taskTodayBlocks,
-  upcomingFocusSessions,
   upsertSchedulerLogEntry,
   removeSchedulerLogEntry,
   schedulerLogEntries,
@@ -38,20 +37,12 @@ import {
   getTimeBand,
   inferHabitTimeBands,
   applyLearnedRatioOverride,
-  summarizeRecentFocusByObjective,
+  summarizeRecentFocusByPriority,
   sessionLengthCompletionPattern,
-  primaryObjectiveImbalance,
+  primaryPriorityImbalance,
   upsertSchedulerTimeEntry
 } from "../src/tools/schedulerModel.js";
 import { normalizeTimeEntry } from "../src/tools/tasksModel.js";
-import {
-  createObjective,
-  groupItemsByObjective,
-  normalizeObjectives,
-  removeObjective,
-  resolveObjectiveId,
-  updateObjective
-} from "../src/tools/objectivesModel.js";
 
 export function run() {
   let passed = 0;
@@ -346,13 +337,12 @@ export function run() {
     assertEq(normalizeSchedulerIntent(null), null);
     assertEq(normalizeSchedulerIntent({}), null);
     const intent = normalizeSchedulerIntent({ targetSessions: 99, defaultSessionMinutes: 30, breakMinutes: 5, autoBreaks: true, learnedRatio: { focusMinutes: 25, breakMinutes: 5, samples: 4, updatedAt: 100 } });
-    assertEq(intent.targetSessions, 48);
+    assertEq(intent.targetSessions, undefined);
     assertEq(intent.defaultSessionMinutes, 30);
     assertEq(intent.breakMinutes, 5);
     assertEq(intent.autoBreaks, true);
     assertEq(intent.learnedRatio.samples, 4);
-    const bad = normalizeSchedulerIntent({ targetSessions: 0, defaultSessionMinutes: 0, breakMinutes: -1, autoBreaks: false, learnedRatio: { samples: 0 } });
-    assertEq(bad.targetSessions, 1);
+    const bad = normalizeSchedulerIntent({ defaultSessionMinutes: 0, breakMinutes: -1, autoBreaks: false, learnedRatio: { samples: 0 } });
     assertEq(bad.defaultSessionMinutes, 30);
     assertEq(bad.breakMinutes, 5);
     assertEq(bad.learnedRatio, null);
@@ -361,21 +351,23 @@ export function run() {
   test("normalizeTaskSchedulerFields preserves intent and block kind", () => {
     const out = normalizeTaskSchedulerFields({
       plannedDate: "2026-12-30",
-      schedulerIntent: { targetSessions: 3, defaultSessionMinutes: 45, breakMinutes: 10, autoBreaks: true },
+      schedulerIntent: { defaultSessionMinutes: 45, breakMinutes: 10, autoBreaks: true },
       schedulerBlocks: [
         { id: "f1", dateKey: "2026-12-31", startTime: "10:00", durationMinutes: 45, kind: "focus" },
         { id: "b1", dateKey: "2026-12-31", startTime: "10:45", durationMinutes: 10, kind: "break" }
       ]
     });
-    assertEq(out.schedulerIntent.targetSessions, 3);
+    assertEq(out.schedulerIntent.defaultSessionMinutes, 45);
+    assertEq(out.schedulerIntent.targetSessions, undefined);
     assertEq(out.schedulerBlocks[0].kind, "focus");
     assertEq(out.schedulerBlocks[1].kind, "break");
     assertEq(out.schedulerBlocks[1].dateKey, "2026-12-31");
   });
 
-  test("sessionProgress counts focus blocks only and respects target", () => {
+  test("sessionProgress counts focus blocks only and derives target from estimate", () => {
     const item = {
-      schedulerIntent: { targetSessions: 3, defaultSessionMinutes: 30, breakMinutes: 5, autoBreaks: false },
+      estimateMinutes: 90,
+      schedulerIntent: { defaultSessionMinutes: 30, breakMinutes: 5, autoBreaks: false },
       schedulerBlocks: [
         { id: "f1", dateKey: "2026-12-30", startTime: "09:00", durationMinutes: 30, kind: "focus", done: true, completedAt: 1 },
         { id: "b1", dateKey: "2026-12-30", startTime: "09:30", durationMinutes: 5, kind: "break", done: true, completedAt: 1 },
@@ -386,24 +378,11 @@ export function run() {
     assertEq(getFocusBlocks(item, { dateKey: "2026-12-30" }).length, 1);
   });
 
-  test("upcomingFocusSessions spans multiple dates and excludes breaks", () => {
-    const items = [
-      { id: "t1", title: "Task 1", schedulerBlocks: [
-        { id: "b1", dateKey: "2026-12-29", startTime: "09:00", durationMinutes: 30, kind: "focus" },
-        { id: "b2", dateKey: "2026-12-30", startTime: "11:00", durationMinutes: 30, kind: "focus" },
-        { id: "brk", dateKey: "2026-12-30", startTime: "11:30", durationMinutes: 5, kind: "break" }
-      ] },
-      { id: "c1", title: "Commitment 1", recurrence: { frequency: "daily" }, schedulerBlocks: [
-        { id: "cblk", dateKey: "2026-12-30", startTime: "08:00", durationMinutes: 30, kind: "focus" }
-      ] }
-    ];
-    const upcoming = upcomingFocusSessions(items, { fromDateKey: "2026-12-30", limit: 10 });
-    assertEq(upcoming.map((x) => x.block.id), ["cblk", "b2"]);
-  });
 
   test("logged session progress counts log entries without double-counting done focus blocks", () => {
     const base = {
-      schedulerIntent: { targetSessions: 4 },
+      estimateMinutes: 120,
+      schedulerIntent: { defaultSessionMinutes: 30 },
       schedulerBlocks: [
         { id: "f1", dateKey: "2026-12-30", startTime: "09:00", durationMinutes: 30, kind: "focus", done: true, completedAt: 1 }
       ],
@@ -448,7 +427,8 @@ export function run() {
 
   test("commitment blocks can be normalized and counted like task blocks", () => {
     const commitment = {
-      schedulerIntent: { targetSessions: 2 },
+      estimateMinutes: 60,
+      schedulerIntent: { defaultSessionMinutes: 30 },
       schedulerBlocks: [
         { id: "c1", dateKey: "2026-12-30", startTime: "07:00", durationMinutes: 30, kind: "focus", done: false },
         { id: "c2", dateKey: "2026-12-31", startTime: "07:00", durationMinutes: 30, kind: "focus", done: true }
@@ -481,6 +461,23 @@ export function run() {
     assertEq(result.slots[2].startTime, "10:30");
     const occ = [...result.slots.map(s=>({start:s.startMinutes,end:s.endMinutes})), {start:9*60,end:9*60+30}, {start:10*60,end:10*60+30}];
     for (let i=0;i<occ.length;i++) for (let j=i+1;j<occ.length;j++) assert(!(occ[i].start < occ[j].end && occ[j].start < occ[i].end));
+  });
+
+  test("suggestFocusSlots enforces minimum 5-minute break previews", () => {
+    const result = suggestFocusSlots({
+      dateKey: "2026-12-30",
+      nowMinutes: 8 * 60,
+      windowStartMinutes: 8 * 60,
+      windowEndMinutes: 10 * 60,
+      sessionMinutes: 30,
+      breakMinutes: 2,
+      count: 2,
+      blocks: [],
+      anchors: []
+    });
+    assertEq(result.slots.length, 2);
+    assertEq(result.breaks.length, 1);
+    assertEq(result.breaks[0].durationMinutes, 5);
   });
 
   test("suggestFocusSlots reports remaining when no space", () => {
@@ -534,14 +531,13 @@ export function run() {
     assertEq(declined.mode, "reuse");
   });
 
-  test("summarizeRecentFocusByObjective includes tasks and commitments for focus blocks in range", () => {
-    const rows = summarizeRecentFocusByObjective({
-      objectives: [{id:"o1", name:"Primary", tier:"primary"}],
-      tasks: [{ objectiveId:"o1", schedulerBlocks:[{id:"t1", dateKey:"2026-12-29", startTime:"09:00", durationMinutes:30, kind:"focus", done:true},{id:"t2", dateKey:"2026-12-30", startTime:"09:00", durationMinutes:60, kind:"focus", done:false}]}],
-      commitments: [{ objectiveId:"o1", schedulerBlocks:[{id:"c1", dateKey:"2026-12-30", startTime:"10:00", durationMinutes:30, kind:"focus", done:false}]}],
+  test("summarizeRecentFocusByPriority includes tasks and commitments for focus blocks in range", () => {
+    const rows = summarizeRecentFocusByPriority({
+      tasks: [{ primary:true, schedulerBlocks:[{id:"t1", dateKey:"2026-12-29", startTime:"09:00", durationMinutes:30, kind:"focus", done:true},{id:"t2", dateKey:"2026-12-30", startTime:"09:00", durationMinutes:60, kind:"focus", done:false}]}],
+      commitments: [{ primary:true, schedulerBlocks:[{id:"c1", dateKey:"2026-12-30", startTime:"10:00", durationMinutes:30, kind:"focus", done:false}]}],
       fromDateKey:"2026-12-29", toDateKey:"2026-12-30"
     });
-    const p = rows.find(r=>r.objectiveId==="o1");
+    const p = rows.find(r=>r.priority==="primary");
     assertEq(p.plannedSessions, 3);
     assertEq(p.doneSessions, 1);
     assertEq(p.plannedMinutes, 120);
@@ -581,16 +577,15 @@ export function run() {
     assertEq(out.worseMinutes, 60);
   });
 
-  test("primaryObjectiveImbalance includes commitments and all primary objectives", () => {
-    const objectives = [{id:"p1",name:"P1",tier:"primary"},{id:"p2",name:"P2",tier:"primary"},{id:"s1",name:"S1",tier:"secondary"}];
+  test("primaryPriorityImbalance includes commitments and all primary items", () => {
     const tasks = [
-      { id:"t1", objectiveId:"p1", done:false, schedulerBlocks:[{id:"b1",dateKey:"2026-12-31",startTime:"09:00",durationMinutes:30,kind:"focus",done:false}] },
-      { id:"t2", objectiveId:"s1", done:false, schedulerBlocks:[{id:"b2",dateKey:"2026-12-31",startTime:"10:00",durationMinutes:30,kind:"focus",done:true}] },
+      { id:"t1", primary:true, done:false, schedulerBlocks:[{id:"b1",dateKey:"2026-12-31",startTime:"09:00",durationMinutes:30,kind:"focus",done:false}] },
+      { id:"t2", primary:false, done:false, schedulerBlocks:[{id:"b2",dateKey:"2026-12-31",startTime:"10:00",durationMinutes:30,kind:"focus",done:true}] },
     ];
     const commitments = [
-      { id:"c1", objectiveId:"p2", schedulerBlocks:[{id:"b3",dateKey:"2026-12-31",startTime:"11:00",durationMinutes:30,kind:"focus",done:false}] }
+      { id:"c1", primary:true, schedulerBlocks:[{id:"b3",dateKey:"2026-12-31",startTime:"11:00",durationMinutes:30,kind:"focus",done:false}] }
     ];
-    const out = primaryObjectiveImbalance({ tasks, commitments, objectives, dateKey:"2026-12-31" });
+    const out = primaryPriorityImbalance({ tasks, commitments, dateKey:"2026-12-31" });
     assertEq(out.primaryPlanned, 2);
     assertEq(out.primaryDone, 0);
     assertEq(out.otherPlanned, 1);
@@ -600,7 +595,7 @@ export function run() {
   });
 
   test("applyLearnedRatioOverride updates learned ratio and preserves autoApply", () => {
-    const base = { targetSessions: 2, defaultSessionMinutes: 30, breakMinutes: 5, autoBreaks: false, learnedRatio: { focusMinutes: 30, breakMinutes: 5, samples: 2, updatedAt: 10, autoApply: true } };
+    const base = { defaultSessionMinutes: 30, defaultSessionMinutes: 30, breakMinutes: 5, autoBreaks: false, learnedRatio: { focusMinutes: 30, breakMinutes: 5, samples: 2, updatedAt: 10, autoApply: true } };
     const next = applyLearnedRatioOverride(base, { defaultSessionMinutes: 25, breakMinutes: 10 });
     assertEq(next.learnedRatio.focusMinutes, 25);
     assertEq(next.learnedRatio.breakMinutes, 10);
@@ -611,7 +606,7 @@ export function run() {
   });
 
   test("normalizeSchedulerIntent learnedRatio autoApply round-trip and tolerance", () => {
-    const a = normalizeSchedulerIntent({ targetSessions: 2, defaultSessionMinutes: 30, breakMinutes: 5, autoBreaks: false, learnedRatio: { focusMinutes: 25, breakMinutes: 5, samples: 2, updatedAt: 10, autoApply: true } });
+    const a = normalizeSchedulerIntent({ defaultSessionMinutes: 30, defaultSessionMinutes: 30, breakMinutes: 5, autoBreaks: false, learnedRatio: { focusMinutes: 25, breakMinutes: 5, samples: 2, updatedAt: 10, autoApply: true } });
     assertEq(a.learnedRatio.autoApply, true);
     assertEq(a.learnedRatio.focusMinutes, 25);
     const b = normalizeSchedulerIntent({ learnedRatio: { focusMinutes: 30, breakMinutes: 5, samples: 1, autoApply: false } });
@@ -664,34 +659,9 @@ export function run() {
     assertEq(removed.entries.length, 0);
   });
 
-  test("objectives normalize, sort primary-first, and group uncategorised fallback", () => {
-    const objectives = normalizeObjectives([
-      { id: "s", name: "Secondary", tier: "secondary" },
-      { id: "p", name: "Primary", tier: "primary" },
-      { id: "p2", name: "Alpha", tier: "primary" }
-    ]);
-    assertEq(objectives.map((o) => o.id), ["p2", "p", "s"]);
-    const resolvedMissing = resolveObjectiveId("missing", objectives);
-    assertEq(resolvedMissing, "");
-    const groups = groupItemsByObjective([
-      { id: "t1", title: "A", objectiveId: "s" },
-      { id: "t2", title: "B", objectiveId: "missing" },
-      { id: "t3", title: "C", objectiveId: "p" }
-    ], objectives);
-    assertEq(groups.map((g) => g.objective.name), ["Primary", "Secondary", "Uncategorised"]);
-    assertEq(groups[0].items.map((i) => i.id), ["t3"]);
-    assertEq(groups[2].items.map((i) => i.id), ["t2"]);
-  });
 
-  test("objective CRUD helpers keep updates and remove cleanly", () => {
-    const created = createObjective({ name: "Study", tier: "primary" }, []);
-    assertEq(created.objectives.length, 1);
-    const renamed = updateObjective(created.objectives[0].id, { name: "Deep Study", tier: "secondary" }, created.objectives);
-    assertEq(renamed[0].name, "Deep Study");
-    assertEq(renamed[0].tier, "secondary");
-    const removed = removeObjective(created.objectives[0].id, renamed);
-    assertEq(removed.length, 0);
-  });
+
+
 
   test("nextAvailableSlot finds free slot and skips occupied/anchors", () => {
     const slot = nextAvailableSlot({

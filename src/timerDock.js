@@ -17,17 +17,10 @@ import { playTimerChime, primeTimerSound } from "./timerSound.js";
 
 const CORNERS = ["tl", "tr", "bl", "br"];
 const QUICK_MINUTES = [5, 10, 15, 25, 50];
-const SIZE_LABELS = { compact: "Compact", standard: "Standard", large: "Large" };
-
 function dockPhaseLabel(state) {
   if (state.mode === "stopwatch") return state.label || "Stopwatch";
   if (state.mode === "countdown" && state.label) return state.label;
   return timerPhaseLabel(state);
-}
-
-function nextSize(size) {
-  const index = TIMER_SIZES.indexOf(size);
-  return TIMER_SIZES[(index + 1) % TIMER_SIZES.length];
 }
 
 export function initTimerDock({ store, toast, openTool, isToolActive }) {
@@ -42,10 +35,8 @@ export function initTimerDock({ store, toast, openTool, isToolActive }) {
   const labelLineEl = document.getElementById("timerDockLabelLine");
   const progressEl = document.getElementById("timerDockProgress");
   const toggleBtn = document.getElementById("timerDockToggle");
-  const sizeBtn = document.getElementById("timerDockSize");
   const moreBtn = document.getElementById("timerDockMore");
   const menu = document.getElementById("timerDockMenu");
-  const chipsEl = document.getElementById("timerDockChips");
   const chipsInlineEl = document.getElementById("timerDockChipsInline");
   const quickSectionEl = document.getElementById("timerDockQuickSection");
   const labelInput = document.getElementById("timerDockLabel");
@@ -101,14 +92,6 @@ export function initTimerDock({ store, toast, openTool, isToolActive }) {
       if (minutesInput) minutesInput.value = String(minutes);
       configureFromDock({ presetId: "countdown", minutes });
     };
-    const chip = document.createElement("button");
-    chip.type = "button";
-    chip.className = "timer-dock-chip";
-    chip.dataset.minutes = String(minutes);
-    chip.textContent = `${minutes}m`;
-    chip.addEventListener("click", action);
-    chipsEl?.appendChild(chip);
-
     const menuChip = document.createElement("button");
     menuChip.type = "button";
     menuChip.className = "timer-menu-chip timer-menu-chip-quiet";
@@ -170,10 +153,6 @@ export function initTimerDock({ store, toast, openTool, isToolActive }) {
     const size = store.getSettings().size;
     dock.classList.remove(...TIMER_SIZES.map((value) => `size-${value}`));
     dock.classList.add(`size-${size}`);
-    if (sizeBtn) {
-      sizeBtn.setAttribute("title", `Timer size: ${SIZE_LABELS[size]}. Click for ${SIZE_LABELS[nextSize(size)].toLowerCase()}.`);
-      sizeBtn.setAttribute("aria-label", `Timer size ${SIZE_LABELS[size]}. Change size.`);
-    }
     menu?.querySelectorAll("[data-size]").forEach((button) => {
       const active = button.dataset.size === size;
       button.classList.toggle("active", active);
@@ -183,7 +162,9 @@ export function initTimerDock({ store, toast, openTool, isToolActive }) {
 
   function visible(state) {
     if (isToolActive()) return false;
-    return state.status !== "idle" || idlePinned || menuOpen();
+    // A linked task is active context even before the clock starts: keep the
+    // dock available after switching tools so tracking never silently vanishes.
+    return state.status !== "idle" || !!state.linkedTask || idlePinned || menuOpen();
   }
 
   function syncTitle(state) {
@@ -369,10 +350,6 @@ export function initTimerDock({ store, toast, openTool, isToolActive }) {
     event.stopPropagation();
     setMenu(!menuOpen());
   });
-  sizeBtn?.addEventListener("click", () => {
-    store.updateSettings({ size: nextSize(store.getSettings().size) });
-  });
-
   resetBtn?.addEventListener("click", () => {
     idlePinned = true;
     store.reset();

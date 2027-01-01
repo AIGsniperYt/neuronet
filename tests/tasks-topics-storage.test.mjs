@@ -79,6 +79,36 @@ test("task topicIds persist, normalize, and travel in sync outbox payloads", asy
   await deleteDb(name);
 });
 
+test("task later fields persist, normalize, and survive spread edits", async () => {
+  const name = "neuronet-task-later-outbox";
+  await freshDb(name);
+
+  const created = await db.addTask({
+    title: "Long horizon project",
+    laterUntil: "2027-02-01",
+    laterCount: 2
+  });
+  assert.equal(created.laterUntil, "2027-02-01");
+  assert.equal(created.laterCount, 2);
+
+  const loaded = (await db.getAllTasks()).find((task) => task.id === created.id);
+  assert.equal(loaded.laterUntil, "2027-02-01");
+  assert.equal(loaded.laterCount, 2);
+
+  const outbox = await db.getSyncOutbox(100);
+  const taskOp = outbox.find((operation) => operation.collection === "tasks" && operation.recordId === created.id);
+  assert.ok(taskOp, "task upsert should be queued");
+  assert.equal(taskOp.payload.laterUntil, "2027-02-01");
+  assert.equal(taskOp.payload.laterCount, 2);
+
+  const edited = await db.addTask({ ...loaded, title: "Renamed", laterUntil: "not-a-date", laterCount: -5 });
+  assert.equal(edited.laterUntil, "");
+  assert.equal(edited.laterCount, 0);
+  assert.equal(edited.title, "Renamed");
+
+  await deleteDb(name);
+});
+
 test("task edits preserve topicIds when spread and allow explicit updates", async () => {
   const name = "neuronet-task-topicids-preserve";
   await freshDb(name);
@@ -386,14 +416,16 @@ test("task scheduler fields and scheduler time entries round-trip through storag
   await deleteDb(name);
 });
 
-test("commitment objectiveId/schedulerIntent/schedulerBlocks round-trip through storage/sync and breaks stay non-credit", async () => {
+test("commitment primary/schedulerIntent/schedulerBlocks round-trip through storage/sync and breaks stay non-credit", async () => {
   const name = "neuronet-commitment-scheduler-roundtrip";
   await freshDb(name);
 
   const created = await db.addCommitment({
     title: "Journal",
     subject: "Life",
+    primary: true,
     objectiveId: "obj-1",
+    importance: "high",
     schedulerIntent: { targetSessions: 2, defaultSessionMinutes: 20, breakMinutes: 5, autoBreaks: false },
     schedulerBlocks: [
       { id: "cblk-1", dateKey: "2026-12-30", startTime: "08:00", durationMinutes: 20, kind: "focus", done: false, completedAt: null },
@@ -405,25 +437,35 @@ test("commitment objectiveId/schedulerIntent/schedulerBlocks round-trip through 
     recurrence: { frequency: "daily", weekdays: [], startDate: "", endDate: "", startTime: "", endTime: "" }
   });
 
-  assert.equal(created.objectiveId, "obj-1");
-  assert.equal(created.schedulerIntent.targetSessions, 2);
+  assert.equal(created.primary, true);
+  assert.equal(created.objectiveId, undefined);
+  assert.equal(created.importance, undefined);
+  assert.equal(created.schedulerIntent.targetSessions, undefined);
+  assert.equal(created.schedulerIntent.defaultSessionMinutes, 20);
   assert.equal(created.schedulerBlocks[0].kind, "focus");
   assert.equal(created.schedulerBlocks[1].kind, "break");
 
   const loaded = (await db.getAllCommitments()).find((c) => c.id === created.id);
   assert.ok(loaded);
-  assert.equal(loaded.objectiveId, "obj-1");
+  assert.equal(loaded.primary, true);
+  assert.equal(loaded.objectiveId, undefined);
+  assert.equal(loaded.importance, undefined);
   assert.equal(loaded.schedulerBlocks[1].kind, "break");
   assert.equal(loaded.timeEntries[0].schedulerBlockId, "cblk-1");
 
-  const edited = await db.addCommitment({ ...loaded, objectiveId: "obj-2" });
-  assert.equal(edited.objectiveId, "obj-2");
+  const edited = await db.addCommitment({ ...loaded, primary: false, objectiveId: "obj-2", importance: "low" });
+  assert.equal(edited.primary, false);
+  assert.equal(edited.objectiveId, undefined);
+  assert.equal(edited.importance, undefined);
   assert.equal(edited.schedulerBlocks[0].dateKey, "2026-12-30");
 
   const outbox = await db.getSyncOutbox(200);
   const op = outbox.find((operation) => operation.collection === "commitments" && operation.recordId === created.id);
   assert.ok(op, "commitment upsert should be queued");
-  assert.equal(op.payload.objectiveId, "obj-2");
+  assert.equal(op.payload.primary, false);
+  assert.equal(op.payload.objectiveId, undefined);
+  assert.equal(op.payload.importance, undefined);
+  assert.equal(op.payload.schedulerIntent.targetSessions, undefined);
   assert.equal(op.payload.schedulerBlocks[1].kind, "break");
   assert.equal(op.payload.schedulerIntent.defaultSessionMinutes, 20);
 

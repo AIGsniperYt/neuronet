@@ -1181,11 +1181,12 @@ body.subject-reordering {
   box-sizing: border-box;
   padding: 12px 14px;
   border-radius: 12px;
-  border: 1px solid rgba(var(--accent-rgb), 0.18);
+  border: 1px solid rgba(var(--accent-rgb), 0.28);
+  border-left: 3px solid rgba(var(--accent-rgb), 0.72);
   background: linear-gradient(135deg,
-    rgba(var(--surface-rgb), 0.58),
-    rgba(var(--accent-rgb), 0.05));
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.14);
+    rgba(var(--surface-rgb), 0.72),
+    rgba(var(--accent-rgb), 0.07));
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.16), 0 0 0 1px rgba(var(--accent-rgb), 0.06);
   color: var(--text-main);
   backdrop-filter: blur(14px) saturate(1.15);
   -webkit-backdrop-filter: blur(14px) saturate(1.15);
@@ -1213,8 +1214,9 @@ body.subject-reordering {
 }
 .nn-system-message.is-error {
   border-color: rgba(255, 107, 107, 0.3);
+  border-left-color: rgba(255, 107, 107, 0.75);
   background: linear-gradient(135deg,
-    rgba(var(--surface-rgb), 0.58),
+    rgba(var(--surface-rgb), 0.72),
     rgba(255, 107, 107, 0.06));
 }
 .nn-system-message-body {
@@ -1231,7 +1233,7 @@ body.subject-reordering {
   letter-spacing: 2px;
   text-transform: uppercase;
   color: var(--accent);
-  opacity: 0.7;
+  opacity: 0.9;
 }
 .nn-system-message.is-error .nn-system-message-kicker {
   color: #ff8a8a;
@@ -3301,7 +3303,7 @@ select {
   position: absolute;
   z-index: 150;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 4px;
   max-width: min(380px, calc(100% - 24px));
@@ -3448,49 +3450,22 @@ select {
   background: rgba(var(--accent-rgb), 0.1);
 }
 .timer-dock-toggle { color: var(--accent); }
-.timer-dock-size { color: rgba(var(--text-rgb), 0.48); }
 
-/* Size cycle: compact keeps the footprint tiny, large adds a preset row. */
+/* Size cycle: compact keeps the footprint tiny, large enlarges the clock.
+   Everything optional lives in the options menu so the bar stays one row. */
 .timer-dock.size-compact { max-width: min(280px, calc(100% - 24px)); padding: 4px 6px 4px 10px; gap: 2px; }
 .timer-dock.size-compact .timer-dock-time { font-size: 0.98rem; }
 .timer-dock.size-compact .timer-dock-phase { max-width: 78px; font-size: 8.5px; }
 .timer-dock.size-compact .timer-dock-grip { width: 16px; height: 26px; }
 .timer-dock.size-compact .timer-dock-btn { width: 26px; height: 26px; font-size: 0.74rem; }
-.timer-dock.size-compact .timer-dock-size { display: none; }
-.timer-dock.size-large { width: min(368px, calc(100% - 24px)); max-width: min(368px, calc(100% - 24px)); padding: 10px 12px 10px 14px; gap: 8px; border-radius: 16px; }
-.timer-dock.size-large .timer-dock-grip { width: 24px; height: 42px; }
+.timer-dock.size-large { width: min(340px, calc(100% - 24px)); max-width: min(340px, calc(100% - 24px)); padding: 10px 12px 10px 14px; gap: 8px; border-radius: 16px; }
+.timer-dock.size-large .timer-dock-grip { width: 22px; height: 42px; }
 .timer-dock.size-large .timer-dock-body { gap: 0; padding: 2px 10px 2px 4px; }
-.timer-dock.size-large .timer-dock-time { font-size: 2.5rem; line-height: 1.05; letter-spacing: -0.03em; }
-.timer-dock.size-large .timer-dock-phase { max-width: 260px; font-size: 10.5px; margin-bottom: 2px; }
-.timer-dock.size-large .timer-dock-label { max-width: 260px; font-size: 0.78rem; margin-top: 1px; }
+.timer-dock.size-large .timer-dock-time { font-size: 2.4rem; line-height: 1.05; letter-spacing: -0.03em; }
+.timer-dock.size-large .timer-dock-phase { max-width: 220px; font-size: 10.5px; margin-bottom: 2px; }
+.timer-dock.size-large .timer-dock-label { max-width: 220px; font-size: 0.78rem; margin-top: 1px; }
 .timer-dock.size-large .timer-dock-btn { width: 38px; height: 38px; font-size: 1rem; }
 .timer-dock.size-large .timer-dock-progress { height: 3px; }
-.timer-dock.size-large .timer-dock-chips { padding: 8px 2px 1px 28px; }
-.timer-dock-chips {
-  display: none;
-  flex: 1 0 100%;
-  flex-wrap: wrap;
-  gap: 5px;
-  padding: 6px 2px 1px 22px;
-}
-.timer-dock.size-large .timer-dock-chips { display: flex; }
-/* Presets are locked for the length of a block, so the shortcut row gets out
-   of the way rather than sitting there disabled. Reset brings it back. */
-.timer-dock.is-running .timer-dock-chips,
-.timer-dock.is-paused .timer-dock-chips { display: none; }
-.timer-dock-chip {
-  padding: 4px 9px;
-  border: 1px solid rgba(var(--overlay-rgb), 0.14);
-  border-radius: 999px;
-  background: rgba(var(--overlay-rgb), 0.04);
-  color: var(--text-muted);
-  font: inherit;
-  font-size: 0.7rem;
-  cursor: pointer;
-}
-.timer-dock-chip:hover { color: var(--accent); border-color: rgba(var(--accent-rgb), 0.35); }
-.timer-dock-chip.active { color: var(--accent); border-color: rgba(var(--accent-rgb), 0.45); background: rgba(var(--accent-rgb), 0.1); }
-.timer-dock-chip:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* The options menu holds everything that would otherwise clutter the dock. */
 .timer-dock-menu {
@@ -3919,9 +3894,6 @@ select {
         <span id="timerDockLabelLine" class="timer-dock-label" hidden></span>
       </button>
       <div class="timer-dock-actions">
-        <button id="timerDockSize" class="timer-dock-btn timer-dock-size" type="button" aria-label="Timer size Standard. Change size." title="Timer size: Standard">
-          <i class="fa-solid fa-up-right-and-down-left-from-center" aria-hidden="true"></i>
-        </button>
         <button id="timerDockToggle" class="timer-dock-btn timer-dock-toggle" type="button" aria-label="Start timer">
           <i class="fa-solid fa-play" aria-hidden="true"></i>
         </button>
@@ -3929,7 +3901,6 @@ select {
           <i class="fa-solid fa-ellipsis" aria-hidden="true"></i>
         </button>
       </div>
-      <div id="timerDockChips" class="timer-dock-chips" role="group" aria-label="Quick presets"></div>
       <div id="timerDockMenu" class="timer-dock-menu" role="dialog" aria-label="Timer options" hidden>
         <div class="timer-menu-section">
           <span class="timer-menu-label">Dock size</span>

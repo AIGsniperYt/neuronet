@@ -430,6 +430,27 @@ async function main() {
     readBook = tasksAfterAdd.find((t) => t.title === "Read book");
     check("set lower updates progress", readBook?.progress?.done === 45 && readBook?.done === false);
 
+    // Quick +1 / -1 steppers update without opening the dialog
+    await page.evaluate(() => {
+      const row = Array.from(document.querySelectorAll(".task-row")).find((r) => r.textContent.includes("Read book"));
+      if (!row) throw new Error("Read book row not found");
+      row.querySelector('[data-progress-delta="1"]').click();
+    });
+    await delay(400);
+    tasksAfterAdd = await getTasks(page);
+    readBook = tasksAfterAdd.find((t) => t.title === "Read book");
+    check("quick +1 updates progress", readBook?.progress?.done === 46);
+
+    await page.evaluate(() => {
+      const row = Array.from(document.querySelectorAll(".task-row")).find((r) => r.textContent.includes("Read book"));
+      if (!row) throw new Error("Read book row not found");
+      row.querySelector('[data-progress-delta="-1"]').click();
+    });
+    await delay(400);
+    tasksAfterAdd = await getTasks(page);
+    readBook = tasksAfterAdd.find((t) => t.title === "Read book");
+    check("quick -1 updates progress", readBook?.progress?.done === 45);
+
     const unexpected = pageErrors.filter((msg) =>
       !msg.includes("favicon") && !msg.includes("Failed to load resource") && !msg.toLowerCase().includes("third-party")
     );

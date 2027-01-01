@@ -3142,12 +3142,21 @@ function normalizeDbTimeEntries(value) {
   return out;
 }
 
-function normalizeTaskRecord(task = {}) {
+function normalizeTaskRecord(rawTask = {}) {
+  const { objectiveId: _objectiveId, importance: _importance, ...task } = (rawTask && typeof rawTask === "object") ? rawTask : {};
   const now = Date.now();
   const dueDate = /^\d{4}-\d{2}-\d{2}$/.test(String(task.dueDate || "")) ? String(task.dueDate) : "";
   const done = !!task.done;
-  const importanceRaw = String(task.importance || "").trim().toLowerCase();
-  const importance = (importanceRaw === "low" || importanceRaw === "medium" || importanceRaw === "high") ? importanceRaw : "";
+  const primary = task.primary === true;
+  const laterRaw = String(task.laterUntil || "").trim();
+  let laterUntil = "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(laterRaw)) {
+    const [ly, lm, ld] = laterRaw.split("-").map(Number);
+    const laterDate = new Date(ly, lm - 1, ld);
+    if (laterDate.getFullYear() === ly && laterDate.getMonth() === lm - 1 && laterDate.getDate() === ld) laterUntil = laterRaw;
+  }
+  const laterCountRaw = Math.floor(Number(task.laterCount));
+  const laterCount = Number.isFinite(laterCountRaw) && laterCountRaw > 0 ? Math.min(999, laterCountRaw) : 0;
   const effortRaw = String(task.effortLevel || "").trim().toLowerCase();
   const effortLevel = (effortRaw === "low" || effortRaw === "medium" || effortRaw === "high") ? effortRaw : "";
   const estimateN = Math.floor(Number(task.estimateMinutes));
@@ -3212,7 +3221,6 @@ function normalizeTaskRecord(task = {}) {
   const timeEntries = normalizeDbTimeEntries(task.timeEntries);
   const topicIds = normalizeTopicIds(task.topicIds);
   const { plannedDate, schedulerBlocks, schedulerIntent } = normalizeTaskSchedulerFields(task, { createId: () => crypto.randomUUID() });
-  const objectiveId = String(task.objectiveId || "").trim();
   return {
     ...task,
     id: task.id || crypto.randomUUID(),
@@ -3225,9 +3233,10 @@ function normalizeTaskRecord(task = {}) {
     subject: String(task.subject || "").trim(),
     subjectId: String(task.subjectId || "").trim(),
     topicIds,
-    objectiveId,
+    primary,
+    laterUntil,
+    laterCount,
     dueDate,
-    importance,
     effortLevel,
     estimateMinutes,
     fixedStartDate,
@@ -3378,7 +3387,8 @@ function commitmentStoreExists() {
   return db && db.objectStoreNames.contains("commitments");
 }
 
-function normalizeCommitmentRecord(commitment = {}) {
+function normalizeCommitmentRecord(rawCommitment = {}) {
+  const { objectiveId: _objectiveId, importance: _importance, ...commitment } = (rawCommitment && typeof rawCommitment === "object") ? rawCommitment : {};
   const now = Date.now();
   const dateKey = (value) => (
     /^\d{4}-\d{2}-\d{2}$/.test(String(value || "")) ? String(value) : ""
@@ -3417,8 +3427,7 @@ function normalizeCommitmentRecord(commitment = {}) {
     }
   }
 
-  const importanceRaw = String(commitment.importance || "").trim().toLowerCase();
-  const importance = (importanceRaw === "low" || importanceRaw === "medium" || importanceRaw === "high") ? importanceRaw : "";
+  const primary = commitment.primary === true;
   const effortRaw = String(commitment.effortLevel || "").trim().toLowerCase();
   const effortLevel = (effortRaw === "low" || effortRaw === "medium" || effortRaw === "high") ? effortRaw : "";
   const estimateN = Math.floor(Number(commitment.estimateMinutes));
@@ -3427,7 +3436,6 @@ function normalizeCommitmentRecord(commitment = {}) {
   const links = normalizeDbLinks(commitment.links);
   const timeEntries = normalizeDbTimeEntries(commitment.timeEntries);
   const { schedulerBlocks, schedulerIntent } = normalizeTaskSchedulerFields(commitment, { createId: () => crypto.randomUUID() });
-  const objectiveId = String(commitment.objectiveId || "").trim();
 
   return {
     ...commitment,
@@ -3439,8 +3447,7 @@ function normalizeCommitmentRecord(commitment = {}) {
     timeEntries,
     subject: String(commitment.subject || "").trim(),
     subjectId: String(commitment.subjectId || "").trim(),
-    objectiveId,
-    importance,
+    primary,
     effortLevel,
     estimateMinutes,
     recurrence: {

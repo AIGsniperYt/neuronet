@@ -31,36 +31,39 @@ try {
     const stores = ["tasks","commitments"].filter(s=>db.objectStoreNames.contains(s));
     if (stores.length) await new Promise((resolve, reject) => { const tx = db.transaction(stores, "readwrite"); for(const s of stores) tx.objectStore(s).clear(); tx.oncomplete=()=>resolve(); tx.onerror=()=>reject(tx.error); });
     await new Promise((resolve, reject) => { const tx = db.transaction(["tasks","commitments"], "readwrite");
-      tx.objectStore("tasks").put({ id:"p1", title:"Primary task", done:false, dueDate:"", createdAt:1, updatedAt:1, estimateMinutes:30, timeEntries:[], schedulerBlocks:[], plannedDate:"", objectiveId:"obj-p", schedulerIntent:{} });
-      tx.objectStore("tasks").put({ id:"s1", title:"Secondary task", done:false, dueDate:"", createdAt:2, updatedAt:2, estimateMinutes:30, timeEntries:[], schedulerBlocks:[{id:"b1",dateKey:todayKey,startTime:"09:00",durationMinutes:30,kind:"focus",done:true,completedAt:Date.now()},{id:"b2",dateKey:todayKey,startTime:"10:00",durationMinutes:30,kind:"focus",done:false}], plannedDate:"", objectiveId:"obj-s", schedulerIntent:{} });
+      tx.objectStore("tasks").put({ id:"p1", title:"Primary task", done:false, dueDate:"", createdAt:1, updatedAt:1, estimateMinutes:30, primary:true, timeEntries:[], schedulerBlocks:[], plannedDate:todayKey, schedulerIntent:{} });
+      tx.objectStore("tasks").put({ id:"s1", title:"Secondary task", done:false, dueDate:"", createdAt:2, updatedAt:2, estimateMinutes:30, primary:false, timeEntries:[], schedulerBlocks:[{id:"b1",dateKey:todayKey,startTime:"09:00",durationMinutes:30,kind:"focus",done:true,completedAt:Date.now()},{id:"b2",dateKey:todayKey,startTime:"10:00",durationMinutes:30,kind:"focus",done:false}], plannedDate:todayKey, schedulerIntent:{} });
       tx.oncomplete=()=>resolve(); tx.onerror=()=>reject(tx.error);
     });
     db.close();
-    localStorage.setItem('neuronet:objectives:v1', JSON.stringify([{id:'obj-p',name:'Primary goal',tier:'primary',createdAt:1,updatedAt:1},{id:'obj-s',name:'Secondary',tier:'secondary',createdAt:1,updatedAt:1}]));
   }, todayKey);
 
   await page.goto(base+"index.html",{waitUntil:"networkidle2"});
   await page.waitForSelector("#loadingOverlay",{hidden:true,timeout:20000}).catch(()=>{});
   await delay(800);
   await page.evaluate(async ()=>{ await window.__neuronetOpenTool("scheduler",{}); });
+  await page.evaluate(()=>{ const b=document.getElementById('schedulerChooseGoToday'); if(b && getComputedStyle(b).display!=='none') b.click(); const h=document.getElementById('schedulerViewHome'); if(h) h.click(); });
+  await new Promise(r=>setTimeout(r,150));
   await page.waitForSelector("#schedulerTool",{visible:true,timeout:10000});
   await delay(500);
 
-  const msg1 = await page.evaluate(()=>{ const t = document.body.innerText || ""; return t.includes("no focus blocks planned today") || t.includes("primary focus sessions done"); });
+  const msg1 = await page.evaluate(()=>{ const t = document.body.innerText || ""; return t.includes("Primary work has no focus sessions planned today") || t.includes("primary sessions done"); });
   ok("insight toast shown", msg1);
 
   // dismiss
-  await page.evaluate(()=>{ const btn=[...document.querySelectorAll('.nn-system-message-btn')].find(b=>b.textContent.trim()==='Dismiss'); if(btn) btn.click(); });
+  await page.evaluate(()=>{ const msg=[...document.querySelectorAll('.nn-system-message')].find(m=>(m.textContent||'').includes('Primary work has no focus sessions planned today')); const btn=msg ? [...msg.querySelectorAll('.nn-system-message-btn')].find(b=>b.textContent.trim()==='Dismiss') : null; if(btn) btn.click(); });
   await delay(300);
-  const msgGone = await page.evaluate(()=>{ const t = document.body.innerText || ""; return t.includes("no focus blocks planned today") || t.includes("primary focus sessions done"); });
+  const msgGone = await page.evaluate(()=>{ const t = document.body.innerText || ""; return t.includes("Primary work has no focus sessions planned today") || t.includes("primary sessions done"); });
   ok("insight dismissed", !msgGone);
 
   // trigger refresh/re-render by switching views
   await page.evaluate(async ()=>{ await window.__neuronetOpenTool("tasks",{}); });
   await delay(200);
   await page.evaluate(async ()=>{ await window.__neuronetOpenTool("scheduler",{}); });
+  await page.evaluate(()=>{ const b=document.getElementById('schedulerChooseGoToday'); if(b && getComputedStyle(b).display!=='none') b.click(); const h=document.getElementById('schedulerViewHome'); if(h) h.click(); });
+  await new Promise(r=>setTimeout(r,150));
   await delay(500);
-  const msgBack = await page.evaluate(()=>{ const t = document.body.innerText || ""; return t.includes("no focus blocks planned today") || t.includes("primary focus sessions done"); });
+  const msgBack = await page.evaluate(()=>{ const t = document.body.innerText || ""; return t.includes("Primary work has no focus sessions planned today") || t.includes("primary sessions done"); });
   ok("dismissed insight does not immediately return", !msgBack);
 
   // bimodal habit options
@@ -80,7 +83,7 @@ try {
         {id:"h4", dateKey:y4, startTime:"18:00", durationMinutes:30, done:true, kind:"focus"},
         {id:"h5", dateKey:y5, startTime:"18:30", durationMinutes:30, done:true, kind:"focus"},
         {id:"h6", dateKey:y6, startTime:"19:00", durationMinutes:30, done:true, kind:"focus"},
-      ], plannedDate:"", schedulerIntent:{ targetSessions:1, defaultSessionMinutes:30, breakMinutes:0, learnedRatio:{focusMinutes:30,breakMinutes:0,samples:2,updatedAt:Date.now(),autoApply:true} } });
+      ], plannedDate:"", schedulerIntent:{ defaultSessionMinutes:30, breakMinutes:0, learnedRatio:{focusMinutes:30,breakMinutes:0,samples:2,updatedAt:Date.now(),autoApply:true} } });
       tx.oncomplete=()=>resolve(); tx.onerror=()=>reject(tx.error);
     }); db.close();
   }, todayKey);
@@ -89,9 +92,17 @@ try {
   await delay(800);
   await page.evaluate(async ()=>{ await window.__neuronetOpenTool("scheduler",{}); });
   await page.waitForSelector("#schedulerTool",{visible:true,timeout:10000});
-  await delay(400);
-  await page.evaluate(()=>{ const btn=[...document.querySelectorAll('[data-action="select-home"]')].find(b=>b.dataset.homeId==='hb'); if(btn) btn.click(); });
-  await delay(100);
+  await delay(300);
+  await page.evaluate(()=>{ const chooseBtn=document.getElementById('schedulerViewChoose'); if(chooseBtn) chooseBtn.click(); });
+  await delay(200);
+  await page.evaluate(()=>{ const btn=Array.from(document.querySelectorAll('[data-action="choose-add"]')).find(b=>b.dataset.taskId==='hb'); if(btn) btn.click(); });
+  await delay(300);
+  await page.evaluate(()=>{ const b=document.getElementById('schedulerChooseContinue'); if(b && !b.disabled) b.click(); });
+  await delay(300);
+  await page.evaluate(()=>{ const btn=document.getElementById('schedulerViewPlan'); if(btn) btn.click(); });
+  await delay(200);
+  await page.evaluate(()=>{ const btn=document.querySelector('.scheduler-task-card[data-task-id="hb"] [data-action="plan-sessions"]'); if(btn) btn.click(); });
+  await delay(200);
   await page.evaluate(()=>document.getElementById("schedulerSuggestTimes")?.click());
   await delay(500);
   const habitNote2 = await page.evaluate(()=>document.getElementById("schedulerSuggestionNote")?.textContent || "");

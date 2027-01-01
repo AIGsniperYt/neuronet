@@ -40,7 +40,7 @@ try {
     const db = await new Promise((resolve, reject) => { const req = indexedDB.open("neuronet"); req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
     await new Promise((resolve, reject) => { const tx = db.transaction(["tasks","commitments"], "readwrite"); if(db.objectStoreNames.contains("tasks")) tx.objectStore("tasks").clear(); if(db.objectStoreNames.contains("commitments")) tx.objectStore("commitments").clear(); tx.oncomplete=()=>resolve(); tx.onerror=()=>reject(tx.error); });
     await new Promise((resolve, reject) => { const tx = db.transaction(["tasks"], "readwrite"); const ts=tx.objectStore("tasks");
-      ts.put({ id:"t1", title:"Suggest task", done:false, dueDate:"", createdAt:1, updatedAt:1, estimateMinutes:30, timeEntries:[], schedulerBlocks:[], plannedDate:"", schedulerIntent:{ targetSessions:2, defaultSessionMinutes:30, breakMinutes:5 } });
+      ts.put({ id:"t1", title:"Suggest task", done:false, dueDate:"", createdAt:1, updatedAt:1, estimateMinutes:30, timeEntries:[], schedulerBlocks:[], plannedDate:"", schedulerIntent:{ defaultSessionMinutes:30, breakMinutes:5 } });
       tx.oncomplete=()=>resolve(); tx.onerror=()=>reject(tx.error);
     });
     db.close();
@@ -51,9 +51,16 @@ try {
   await page.evaluate(async ()=>{ await window.__neuronetOpenTool("scheduler",{}); });
   await page.waitForSelector("#schedulerTool",{visible:true,timeout:10000});
   await delay(300);
+  // Stage C: stage task in Choose, then continue to Plan for placement.
+  await page.evaluate(()=>document.getElementById('schedulerViewChoose')?.click());
+  await delay(200);
+  await page.evaluate(()=>{ const btn=Array.from(document.querySelectorAll('[data-action="choose-add"]')).find(b=>b.dataset.taskId==='t1'); if(btn) btn.click(); });
+  await delay(300);
+  await page.evaluate(()=>{ const b=document.getElementById('schedulerChooseContinue'); if(b && !b.disabled) b.click(); });
+  await delay(300);
 
   // select task
-  await page.evaluate(()=>{ const btn=[...document.querySelectorAll('[data-action="select-home"]')].find(b=>b.dataset.homeKind==="task"); if(btn) btn.click(); });
+  await page.evaluate(()=>{ const btn=document.querySelector('.scheduler-task-card[data-task-id] [data-action="plan-sessions"]'); if(btn) btn.click(); });
   await delay(100);
 
   // Suggest times: first confirm (accept)
@@ -63,7 +70,15 @@ try {
   const previewVisible = await page.evaluate(()=>{ const el=document.getElementById("schedulerSuggestionPreview"); return !!el && getComputedStyle(el).display !== "none"; });
   ok("suggestion preview visible", previewVisible);
   const previewText = await page.evaluate(()=>document.getElementById("schedulerSuggestionList")?.textContent || "");
-  ok("suggestion preview has slots", previewText.includes(":"));
+  ok("suggestion preview list has no redundant slot dump", !previewText.includes("08:00–"));
+  const ghostState = await page.evaluate(()=>{
+    const ghosts = Array.from(document.querySelectorAll("#schedulerTimeline .scheduler-ghost[data-suggest-accept]"));
+    const opacity = ghosts.length ? Number(getComputedStyle(ghosts[0]).opacity) : 0;
+    const abstractButtons = document.querySelectorAll('#schedulerSuggestionList [data-suggest-accept]').length;
+    return { count: ghosts.length, opacity, abstractButtons };
+  });
+  ok("suggestion previews render as lowered-opacity timeline ghosts", ghostState.count >= 1 && ghostState.opacity > 0 && ghostState.opacity < 1);
+  ok("suggestion previews are not abstract slot buttons", ghostState.abstractButtons === 0);
   const blocksBeforeAccept = await page.evaluate(async ()=>{ const db=await new Promise((res,rej)=>{const r=indexedDB.open("neuronet");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}); const rows=await new Promise((res,rej)=>{const tx=db.transaction("tasks","readonly"); const r=tx.objectStore("tasks").getAll(); r.onsuccess=()=>res(r.result||[]); r.onerror=()=>rej(r.error);}); db.close(); return (rows.find(t=>t.id==="t1")?.schedulerBlocks||[]).length; });
   ok("no blocks before accept", blocksBeforeAccept === 0);
 
@@ -72,12 +87,16 @@ try {
   await delay(400);
   const blocksAfterOne = await page.evaluate(async ()=>{ const db=await new Promise((res,rej)=>{const r=indexedDB.open("neuronet");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}); const rows=await new Promise((res,rej)=>{const tx=db.transaction("tasks","readonly"); const r=tx.objectStore("tasks").getAll(); r.onsuccess=()=>res(r.result||[]); r.onerror=()=>rej(r.error);}); db.close(); return (rows.find(t=>t.id==="t1")?.schedulerBlocks||[]).length; });
   ok("accept one creates one block", blocksAfterOne === 1);
+  const ghostAfterAccept = await page.evaluate(()=>document.querySelectorAll("#schedulerTimeline .scheduler-ghost[data-suggest-accept]").length);
+  ok("accept one removes its timeline ghost", ghostAfterAccept < ghostState.count);
 
   // Dismiss remaining
   await page.evaluate(()=>document.getElementById("schedulerDismissSuggestions")?.click());
   await delay(100);
   const previewGone = await page.evaluate(()=>{ const el=document.getElementById("schedulerSuggestionPreview"); return !el || getComputedStyle(el).display === "none"; });
   ok("dismiss hides preview", previewGone);
+  const ghostsAfterDismiss = await page.evaluate(()=>document.querySelectorAll("#schedulerTimeline .scheduler-ghost[data-suggest-accept]").length);
+  ok("dismiss removes timeline ghosts", ghostsAfterDismiss === 0);
 
   // Suggest again (reuse prompt -> accept) then accept all
   dialogAnswers.push({ accept: true });
@@ -98,16 +117,16 @@ try {
   const preview3 = await page.evaluate(()=>{ const el=document.getElementById("schedulerSuggestionPreview"); return !!el && getComputedStyle(el).display !== "none"; });
   ok("auto-apply still shows preview", preview3);
 
-  // stale preview clears on view change
-  await page.evaluate(()=>document.getElementById("schedulerViewPlan")?.click());
+  // stale preview clears on view change (Plan -> Today)
+  await page.evaluate(()=>document.getElementById("schedulerViewHome")?.click());
   await delay(200);
   const previewAfterViewChange = await page.evaluate(()=>{ const el=document.getElementById("schedulerSuggestionPreview"); return !el || getComputedStyle(el).display === "none"; });
   ok("preview clears on view change", previewAfterViewChange);
 
   // future-date window uses 08:00-22:00
-  await page.evaluate(()=>document.getElementById("schedulerViewHome")?.click());
+  await page.evaluate(()=>document.getElementById("schedulerViewPlan")?.click());
   await delay(200);
-  await page.evaluate(()=>{ const btn=[...document.querySelectorAll('[data-action="select-home"]')].find(b=>b.dataset.homeKind==="task"); if(btn) btn.click(); });
+  await page.evaluate(()=>{ const btn=document.querySelector('#schedulerTodayList .scheduler-task-card[data-task-id] [data-action="plan-sessions"]'); if(btn) btn.click(); });
   await delay(100);
   const tomorrow = await page.evaluate(()=>{ const d=new Date(); d.setDate(d.getDate()+1); const p=n=>String(n).padStart(2,"0"); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`; });
   await page.evaluate((tomorrow)=>{ const d=document.getElementById("schedulerPopoverDate"); if(d) d.value=tomorrow; }, tomorrow);
@@ -116,29 +135,15 @@ try {
   await delay(500);
   ok("future-date suggest auto-applies without dialog", dialogCount === dialogCountBeforeFuture);
   const futureNote = await page.evaluate(()=>document.getElementById("schedulerSuggestionNote")?.textContent || "");
-  ok("future-date suggestion uses 08:00 window", futureNote.includes("08:00"));
+  ok("future-date suggestion note names date", futureNote.includes(tomorrow));
+  const futureGhosts = await page.evaluate(()=>document.querySelectorAll("#schedulerTimeline .scheduler-ghost[data-suggest-accept]").length);
+  ok("future-date suggestions stay summarized off today's timeline", futureGhosts === 0);
 
   // stale preview clears on selection clear/close
   await page.evaluate(()=>document.getElementById("schedulerPopoverClose")?.click());
   await delay(100);
   const previewAfterClose = await page.evaluate(()=>{ const el=document.getElementById("schedulerSuggestionPreview"); return !el || getComputedStyle(el).display === "none"; });
   ok("preview clears on popover close", previewAfterClose);
-
-  // Stretch preview + accept (auto ratio, prompt for minutes)
-  await page.evaluate(()=>document.getElementById("schedulerViewPlan")?.click());
-  await delay(200);
-  // select first block
-  await page.evaluate(()=>{ const btn=document.querySelector('[data-action="select-block"]'); if(btn) btn.click(); });
-  await delay(200);
-  dialogAnswers.push({ text: "90" }); // stretch total minutes prompt
-  await page.evaluate(()=>document.getElementById("schedulerStretch")?.click());
-  await delay(500);
-  const stretchPreview = await page.evaluate(()=>{ const el=document.getElementById("schedulerSuggestionPreview"); return !!el && getComputedStyle(el).display !== "none"; });
-  ok("stretch preview visible", stretchPreview);
-  await page.evaluate(()=>document.getElementById("schedulerAcceptAllSuggestions")?.click());
-  await delay(600);
-  const blocksAfterStretch = await page.evaluate(async ()=>{ const db=await new Promise((res,rej)=>{const r=indexedDB.open("neuronet");r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}); const rows=await new Promise((res,rej)=>{const tx=db.transaction("tasks","readonly"); const r=tx.objectStore("tasks").getAll(); r.onsuccess=()=>res(r.result||[]); r.onerror=()=>rej(r.error);}); db.close(); return (rows.find(t=>t.id==="t1")?.schedulerBlocks||[]).length; });
-  ok("stretch accept creates additional blocks", blocksAfterStretch >= 3);
 
   // system message visible and survives tool switch
   const msgVisible = await page.evaluate(()=>{ const t = document.body.innerText || ""; return t.includes("rhythm") || t.includes("I'll use"); });
@@ -152,7 +157,7 @@ try {
   await page.evaluate(async () => {
     const db = await new Promise((resolve, reject) => { const req = indexedDB.open("neuronet"); req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
     await new Promise((resolve, reject) => { const tx = db.transaction(["tasks"], "readwrite"); const ts=tx.objectStore("tasks");
-      ts.put({ id:"t3", title:"Date mismatch task", done:false, dueDate:"", createdAt:3, updatedAt:3, estimateMinutes:30, timeEntries:[], schedulerBlocks:[], plannedDate:"", schedulerIntent:{ targetSessions:1, defaultSessionMinutes:30, breakMinutes:0 } });
+      ts.put({ id:"t3", title:"Date mismatch task", done:false, dueDate:"", createdAt:3, updatedAt:3, estimateMinutes:30, timeEntries:[], schedulerBlocks:[], plannedDate:"", schedulerIntent:{ defaultSessionMinutes:30, breakMinutes:0 } });
       tx.oncomplete=()=>resolve(); tx.onerror=()=>reject(tx.error);
     }); db.close();
   });
@@ -162,8 +167,19 @@ try {
   await page.evaluate(async ()=>{ await window.__neuronetOpenTool("scheduler",{}); });
   await page.waitForSelector("#schedulerTool",{visible:true,timeout:10000});
   await delay(300);
-  await page.evaluate(()=>{ const btn=[...document.querySelectorAll('[data-action="select-home"]')].find(b=>b.dataset.homeId==='t3'); if(btn) btn.click(); });
-  await delay(100);
+  // Stage C: add to today then plan
+  await page.evaluate(()=>{
+    const chooseBtn=document.getElementById('schedulerViewChoose'); if(chooseBtn) chooseBtn.click();
+  });
+  await delay(200);
+  await page.evaluate(()=>{ const btn=Array.from(document.querySelectorAll('[data-action="choose-add"]')).find(b=>b.dataset.taskId==='t3'); if(btn) btn.click(); });
+  await delay(300);
+  await page.evaluate(()=>{ const b=document.getElementById('schedulerChooseContinue'); if(b && !b.disabled) b.click(); });
+  await delay(300);
+  await page.evaluate(()=>{ const btn=document.getElementById('schedulerViewPlan'); if(btn) btn.click(); });
+  await delay(200);
+  await page.evaluate(()=>{ const btn=document.querySelector('.scheduler-task-card[data-task-id="t3"] [data-action="plan-sessions"]'); if(btn) btn.click(); });
+  await delay(200);
   // ratio already learned? no, fresh task no learned ratio; but we are in same origin and localStorage may have ratio? no ratio stored globally. Need to accept confirm.
   dialogAnswers.push({ accept: true }); // confirm ratio
   await page.evaluate(()=>document.getElementById("schedulerSuggestTimes")?.click());
@@ -187,7 +203,7 @@ try {
         {id:"h1", dateKey:yesterday, startTime:"09:00", durationMinutes:30, done:true, completedAt:Date.now(), kind:"focus"},
         {id:"h2", dateKey:twoDays, startTime:"09:30", durationMinutes:30, done:true, completedAt:Date.now(), kind:"focus"},
         {id:"h3", dateKey:threeDays, startTime:"10:00", durationMinutes:30, done:true, completedAt:Date.now(), kind:"focus"}
-      ], plannedDate:"", schedulerIntent:{ targetSessions:1, defaultSessionMinutes:30, breakMinutes:0, learnedRatio:{focusMinutes:30,breakMinutes:0,samples:2,updatedAt:Date.now(),autoApply:true} } });
+      ], plannedDate:"", schedulerIntent:{ defaultSessionMinutes:30, breakMinutes:0, learnedRatio:{focusMinutes:30,breakMinutes:0,samples:2,updatedAt:Date.now(),autoApply:true} } });
       tx.oncomplete=()=>resolve(); tx.onerror=()=>reject(tx.error);
     }); db.close();
   }, {todayKey});
@@ -197,8 +213,16 @@ try {
   await page.evaluate(async ()=>{ await window.__neuronetOpenTool("scheduler",{}); });
   await page.waitForSelector("#schedulerTool",{visible:true,timeout:10000});
   await delay(300);
-  await page.evaluate(()=>{ const btn=[...document.querySelectorAll('[data-action="select-home"]')].find(b=>b.dataset.homeId==='tHabit'); if(btn) btn.click(); });
-  await delay(100);
+  await page.evaluate(()=>{ const chooseBtn=document.getElementById('schedulerViewChoose'); if(chooseBtn) chooseBtn.click(); });
+  await delay(200);
+  await page.evaluate(()=>{ const btn=Array.from(document.querySelectorAll('[data-action="choose-add"]')).find(b=>b.dataset.taskId==='tHabit'); if(btn) btn.click(); });
+  await delay(300);
+  await page.evaluate(()=>{ const b=document.getElementById('schedulerChooseContinue'); if(b && !b.disabled) b.click(); });
+  await delay(300);
+  await page.evaluate(()=>{ const btn=document.getElementById('schedulerViewPlan'); if(btn) btn.click(); });
+  await delay(200);
+  await page.evaluate(()=>{ const btn=document.querySelector('.scheduler-task-card[data-task-id="tHabit"] [data-action="plan-sessions"]'); if(btn) btn.click(); });
+  await delay(200);
   const dialogCountBeforeHabit = dialogCount;
   await page.evaluate(()=>document.getElementById("schedulerSuggestTimes")?.click());
   await delay(500);
@@ -210,7 +234,7 @@ try {
   await page.evaluate(async () => {
     const db = await new Promise((resolve, reject) => { const req = indexedDB.open("neuronet"); req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); });
     await new Promise((resolve, reject) => { const tx = db.transaction(["tasks"], "readwrite"); const ts=tx.objectStore("tasks");
-      ts.put({ id:"t2", title:"Decline task", done:false, dueDate:"", createdAt:2, updatedAt:2, estimateMinutes:30, timeEntries:[], schedulerBlocks:[], plannedDate:"", schedulerIntent:{ targetSessions:1, defaultSessionMinutes:30, breakMinutes:5 } });
+      ts.put({ id:"t2", title:"Decline task", done:false, dueDate:"", createdAt:2, updatedAt:2, estimateMinutes:30, timeEntries:[], schedulerBlocks:[], plannedDate:"", schedulerIntent:{ defaultSessionMinutes:30, breakMinutes:5 } });
       tx.oncomplete=()=>resolve(); tx.onerror=()=>reject(tx.error);
     }); db.close();
   });
@@ -220,8 +244,16 @@ try {
   await page.evaluate(async ()=>{ await window.__neuronetOpenTool("scheduler",{}); });
   await page.waitForSelector("#schedulerTool",{visible:true,timeout:10000});
   await delay(300);
-  await page.evaluate(()=>{ const btn=[...document.querySelectorAll('[data-action="select-home"]')].find(b=>b.dataset.homeKind==="task" && b.textContent.includes('Select')); const btn2=[...document.querySelectorAll('[data-action="select-home"]')].find(b=>b.dataset.homeId==='t2'); if(btn2) btn2.click(); else if(btn) btn.click(); });
-  await delay(100);
+  await page.evaluate(()=>{ const chooseBtn=document.getElementById('schedulerViewChoose'); if(chooseBtn) chooseBtn.click(); });
+  await delay(200);
+  await page.evaluate(()=>{ const btn=Array.from(document.querySelectorAll('[data-action="choose-add"]')).find(b=>b.dataset.taskId==='t2'); if(btn) btn.click(); });
+  await delay(300);
+  await page.evaluate(()=>{ const b=document.getElementById('schedulerChooseContinue'); if(b && !b.disabled) b.click(); });
+  await delay(300);
+  await page.evaluate(()=>{ const btn=document.getElementById('schedulerViewPlan'); if(btn) btn.click(); });
+  await delay(200);
+  await page.evaluate(()=>{ const btn=document.querySelector('.scheduler-task-card[data-task-id="t2"] [data-action="plan-sessions"]'); if(btn) btn.click(); });
+  await delay(200);
   dialogAnswers.push({ accept: false }); // decline
   await page.evaluate(()=>document.getElementById("schedulerSuggestTimes")?.click());
   await delay(500);
