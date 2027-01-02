@@ -32,7 +32,3 @@ Source snapshot: [22c33ec](https://github.com/AIGsniperYt/neuronet/commit/22c33e
 - Published GitHub Releases create snapshots. Tag pushes no longer independently create a second snapshot.
 - Re-running a published release is deduplicated by its source ref once a numbered snapshot exists.
 - A prior semver-named snapshot is migrated to the numbered entry instead of being left as a duplicate.
-
-### Scope note
-
-The scheduler overhaul document is a design and implementation handoff, not a claim that the adaptive scheduler shipped in this release.
