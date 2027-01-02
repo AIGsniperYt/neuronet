@@ -4,6 +4,7 @@
 
 import {
   HOME_ONBOARDING_COPY,
+  buildRepoTree,
   classifyRepoFile,
   deriveDisplayLabel,
   detectExternalConflict,
@@ -56,6 +57,38 @@ export async function run() {
   eq("classifies root note", classifyRepoFile("INDEX.md"), { kind: "root-note", path: "INDEX.md" });
   eq("classifies inbox capture", classifyRepoFile("inbox/2027/01/01/note.md").kind, "inbox-capture");
   eq("classifies logs/inbox capture", classifyRepoFile("logs/inbox/2026/12/11/note.md").kind, "inbox-capture");
+
+  // --- Hierarchical repository tree ---
+  const tree = buildRepoTree([
+    "entries/2027/01/2027-01-02.md",
+    "entries/2027/01/2027-01-01.md",
+    "badminton_club/10-12-2026.md",
+    "INDEX.md",
+    ".git/HEAD",
+    "assets/diagram.png"
+  ], [
+    "entries/2027/01",
+    "badminton_club",
+    "logs/inbox/2026/12/11",
+    "empty_folder"
+  ]);
+  eq("tree root sorts folders before files", tree.children.map((n) => `${n.type}:${n.name}`), [
+    "folder:badminton_club",
+    "folder:empty_folder",
+    "folder:entries",
+    "folder:logs",
+    "file:INDEX.md"
+  ]);
+  const entriesNode = tree.children.find((n) => n.path === "entries");
+  eq("tree nests folders by path hierarchy", entriesNode.children.map((n) => n.path), ["entries/2027"]);
+  eq("tree nests year and month folders", entriesNode.children[0].children.map((n) => n.path), ["entries/2027/01"]);
+  eq("tree keeps files under their month folder", entriesNode.children[0].children[0].children.map((n) => n.path), [
+    "entries/2027/01/2027-01-01.md",
+    "entries/2027/01/2027-01-02.md"
+  ]);
+  eq("tree keeps empty nested folders", tree.children.find((n) => n.path === "logs").children[0].children[0].children[0].children[0].path, "logs/inbox/2026/12/11");
+  eq("tree counts recursive files per folder", entriesNode.fileCount, 2);
+  eq("tree ignores hidden and non-markdown paths", tree.fileCount, 4);
 
   // --- Full synthetic repo parse ---
   const structure = parseRepoStructure([

@@ -144,6 +144,62 @@ export function parseRepoStructure(filePaths = []) {
 }
 
 /**
+ * Build one hierarchical tree from flat Markdown file paths and folder paths.
+ * Folders are created implicitly for file ancestors, empty folders are kept,
+ * hidden/unsafe paths are ignored, and each folder carries a recursive file count.
+ */
+export function buildRepoTree(filePaths = [], folderPaths = []) {
+  const root = { type: "root", name: "", path: "", children: [], fileCount: 0 };
+  const folders = new Map([["", root]]);
+
+  function ensureFolder(rawPath) {
+    const safe = normalizeSafeRelativePath(rawPath);
+    if (!safe) return root;
+    const existing = folders.get(safe);
+    if (existing) return existing;
+    const parts = safe.split("/");
+    const name = parts.pop();
+    const parent = ensureFolder(parts.join("/"));
+    const node = { type: "folder", name, path: safe, children: [], fileCount: 0 };
+    parent.children.push(node);
+    folders.set(safe, node);
+    return node;
+  }
+
+  for (const raw of folderPaths) {
+    ensureFolder(raw);
+  }
+
+  for (const raw of filePaths) {
+    const safe = normalizeSafeRelativePath(raw);
+    if (!safe || !safe.toLowerCase().endsWith(".md")) continue;
+    const parts = safe.split("/");
+    const name = parts.pop();
+    const parent = ensureFolder(parts.join("/"));
+    if (parent.children.some((child) => child.type === "file" && child.path === safe)) continue;
+    parent.children.push({ type: "file", name, path: safe });
+  }
+
+  function sortAndCount(node) {
+    node.children.sort((a, b) => {
+      if (a.type !== b.type) return a.type === "folder" ? -1 : 1;
+      return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
+    });
+    let count = 0;
+    for (const child of node.children) {
+      if (child.type === "file") count += 1;
+      else {
+        sortAndCount(child);
+        count += child.fileCount;
+      }
+    }
+    node.fileCount = count;
+  }
+  sortAndCount(root);
+  return root;
+}
+
+/**
  * Derive a human-readable display label from a file's path and optional
  * content without modifying the file or injecting metadata.
  */

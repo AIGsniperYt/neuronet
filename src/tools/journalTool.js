@@ -2,7 +2,7 @@ import { createEditor } from "../vendor/md-format/mdeditor.js";
 import { journalWordCount, pickJournalPrompt, toDateKey } from "./journalModel.js";
 import {
   HOME_ONBOARDING_COPY,
-  deriveDisplayLabel,
+  buildRepoTree,
   normalizeSafeRelativePath,
   parseRepoStructure,
   shouldSkipWrite,
@@ -39,6 +39,7 @@ export async function initJournalTool(deps = {}) {
     listPane: $("journalListPane"),
     search: $("journalSearch"),
     refreshBtn: $("journalRefreshBtn"),
+    collapseBtn: $("journalCollapseBtn"),
     newNoteBtn: $("journalNewNoteBtn"),
     newFolderBtn: $("journalNewFolderBtn"),
     quickCaptureBtn: $("journalQuickCaptureBtn"),
@@ -68,7 +69,7 @@ export async function initJournalTool(deps = {}) {
   let mode = JOURNAL_MODES.BROWSER_SCRATCHPAD;
   let repoFiles = [];
   let repoFolders = [];
-  let folderFilter = "";
+  const expandedFolders = new Set();
   let currentPath = null;
   let currentBaseline = null; // { path, content, hash, size, mtimeMs }
   let conflictPending = false;
@@ -210,101 +211,111 @@ export async function initJournalTool(deps = {}) {
 
   // ---------- Desktop filesystem helpers ----------
 
+  function expandPathAncestors(path, { includeSelf = false } = {}) {
+    const parts = String(path || "").split("/").filter(Boolean);
+    if (!includeSelf) parts.pop();
+    let current = "";
+    for (const part of parts) {
+      current = current ? `${current}/${part}` : part;
+      expandedFolders.add(current);
+    }
+  }
+
   function renderFileList() {
     if (!el.list) return;
     const allPaths = repoFiles.map((f) => f.path);
-    const folderPrefix = folderFilter ? `${folderFilter}/` : "";
-    const paths = folderFilter
-      ? allPaths.filter((path) => path.startsWith(folderPrefix))
-      : allPaths;
-    const structure = parseRepoStructure(paths);
+    const tree = buildRepoTree(allPaths, repoFolders);
     const q = query.trim().toLowerCase();
-    const match = (item) => !q || item.path.toLowerCase().includes(q);
+    const previousScroll = el.list.scrollTop;
 
-    const sections = [];
-    const daily = structure.dailyEntries.filter(match);
-    if (daily.length) sections.push({ label: "Daily entries", items: daily });
-
-    const inbox = structure.inboxCaptures.filter(match);
-    if (inbox.length) sections.push({ label: "Inbox / captures", items: inbox });
-
-    const rootNotes = structure.rootNotes.filter(match);
-    if (rootNotes.length) sections.push({ label: "Root notes", items: rootNotes });
-
-    for (const folder of Object.keys(structure.folderNotes).sort()) {
-      const items = structure.folderNotes[folder].filter(match);
-      if (items.length) sections.push({ label: folder, items });
+    function filterNode(node) {
+      if (node.type === "file") {
+        return !q || node.path.toLowerCase().includes(q) ? node : null;
+      }
+      const children = node.children.map(filterNode).filter(Boolean);
+      if (q && node.path && node.path.toLowerCase().includes(q)) {
+        return { ...node, children };
+      }
+      if (!children.length) {
+        if (!q && (node.type === "folder" || node.type === "root")) return { ...node, children };
+        return null;
+      }
+      return { ...node, children };
     }
 
-    const folders = [...new Set(repoFolders)].sort();
-    const shownFolders = q
-      ? folders.filter((folder) => folder.toLowerCase().includes(q))
-      : folders;
-    const folderRowsHtml = shownFolders.length || folderFilter ? `
-      <div class="journal-group journal-folders">
-        <div class="journal-month">Folders</div>
-        ${folderFilter ? `
-          <button type="button" class="journal-folder-row journal-folder-all" data-folder-clear>
-            <span class="journal-folder-open"><i class="fa-solid fa-layer-group" aria-hidden="true"></i><span>All files</span></span>
-          </button>
-        ` : ""}
-        ${shownFolders.map((folder) => {
-          const count = allPaths.filter((path) => path.startsWith(`${folder}/`)).length;
-          return `
-            <div class="journal-folder-row${folder === folderFilter ? " active" : ""}">
-              <button type="button" class="journal-folder-open" data-folder="${esc(folder)}" title="Show files in ${esc(folder)}">
-                <i class="fa-solid fa-folder" aria-hidden="true"></i>
-                <span>${esc(folder)}</span>
-                <span class="journal-folder-count">${count || "empty"}</span>
-              </button>
-              <button type="button" class="journal-folder-rename" data-rename-folder="${esc(folder)}" title="Rename folder">
-                <i class="fa-solid fa-pen" aria-hidden="true"></i>
-              </button>
-            </div>
-          `;
-        }).join("")}
-      </div>
-    ` : "";
+    const visibleTree = filterNode(tree);
 
-    const total = paths.length;
+    function countFiles(node) {
+      return node.children.reduce(
+        (total, child) => total + (child.type === "file" ? 1 : countFiles(child)),
+        0
+      );
+    }
+
+    function renderNode(node, depth) {
+      if (node.type === "file") {
+        const active = node.path === currentPath;
+        const baseName = node.name.replace(/\.md$/i, "");
+        const hasExt = /\.md$/i.test(node.name);
+        return `
+          <div class="journal-tree-row journal-tree-file${active ? " active" : ""}" style="--depth:${depth}">
+            <button type="button" class="journal-tree-main journal-item${active ? " active" : ""}" data-path="${esc(node.path)}" title="${esc(node.path)}">
+              <span class="journal-tree-chevron journal-tree-spacer" aria-hidden="true"></span>
+              <i class="fa-solid fa-file-lines journal-file-icon" aria-hidden="true"></i>
+              <span class="journal-tree-name">${esc(baseName)}${hasExt ? '<span class="journal-tree-ext">.md</span>' : ""}</span>
+            </button>
+          </div>
+        `;
+      }
+
+      const hasChildren = node.children.length > 0;
+      const expanded = q ? hasChildren : expandedFolders.has(node.path);
+      const renameButton = node.type === "folder"
+        ? `<button type="button" class="journal-folder-rename" data-rename-folder="${esc(node.path)}" title="Rename folder ${esc(node.path)}" aria-label="Rename folder ${esc(node.path)}"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>`
+        : "";
+      const row = node.type === "folder"
+        ? `
+          <div class="journal-tree-row journal-tree-folder" style="--depth:${depth}" data-folder-row="${esc(node.path)}">
+            <button type="button" class="journal-tree-main" data-folder="${esc(node.path)}" title="${esc(node.path)}" aria-expanded="${expanded ? "true" : "false"}">
+              <span class="journal-tree-chevron${expanded ? " open" : ""}${hasChildren ? "" : " empty"}" aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></span>
+              <i class="fa-solid ${expanded && hasChildren ? "fa-folder-open" : "fa-folder"} journal-folder-icon" aria-hidden="true"></i>
+              <span class="journal-tree-name">${esc(node.name)}</span>
+              ${node.fileCount ? `<span class="journal-folder-count">${node.fileCount}</span>` : ""}
+            </button>
+            ${renameButton}
+          </div>
+        `
+        : "";
+      if (!expanded) return row;
+      const children = node.children.map((child) => renderNode(child, depth + 1)).join("");
+      return row + children;
+    }
+
+    const totalFiles = tree.fileCount;
+    const shownFiles = visibleTree ? countFiles(visibleTree) : 0;
+    const totalFolders = repoFolders.length;
     if (el.listMeta) {
-      const shown = sections.reduce((n, s) => n + s.items.length, 0);
-      const scope = folderFilter ? ` in ${folderFilter}` : "";
-      el.listMeta.textContent = total
-        ? (q ? `${shown} of ${total} files${scope}` : `${total} Markdown ${total === 1 ? "file" : "files"}${scope}`)
-        : (folderFilter
-          ? `No Markdown files in ${folderFilter}`
-          : (folders.length ? `${folders.length} ${folders.length === 1 ? "folder" : "folders"}` : "No Markdown files yet. Click New entry to start today's file."));
+      if (q) {
+        el.listMeta.textContent = `${shownFiles} of ${totalFiles} ${totalFiles === 1 ? "file" : "files"}`;
+      } else if (totalFiles || totalFolders) {
+        const filePart = `${totalFiles} Markdown ${totalFiles === 1 ? "file" : "files"}`;
+        const folderPart = totalFolders ? ` · ${totalFolders} ${totalFolders === 1 ? "folder" : "folders"}` : "";
+        el.listMeta.textContent = filePart + folderPart;
+      } else {
+        el.listMeta.textContent = "No Markdown files yet. Click New entry to start today's file.";
+      }
     }
 
-    if (!sections.length && !folderRowsHtml) {
+    const treeHtml = visibleTree ? visibleTree.children.map((child) => renderNode(child, 0)).join("") : "";
+    if (!treeHtml) {
       el.list.innerHTML = `<div class="journal-empty-list">${esc(
-        total ? "No files match your search." : "Press New entry to create today's dated file."
+        totalFiles || totalFolders ? "No files or folders match your search." : "Press New entry to create today's dated file."
       )}</div>`;
       return;
     }
 
-    const filesHtml = sections.length
-      ? sections.map((section) => `
-        <div class="journal-group">
-          <div class="journal-month">${esc(section.label)}</div>
-          ${section.items.map((item) => {
-            const active = item.path === currentPath;
-            const label = deriveDisplayLabel(item.path, "");
-            return `
-              <button type="button" class="journal-item${active ? " active" : ""}" data-path="${esc(item.path)}">
-                <div class="journal-item-title">${esc(label)}</div>
-                <div class="journal-item-meta">${esc(item.path)}</div>
-              </button>
-            `;
-          }).join("")}
-        </div>
-      `).join("")
-      : `<div class="journal-empty-list">${esc(
-        folderFilter ? `No Markdown files in ${folderFilter}.` : "No files match your search."
-      )}</div>`;
-
-    el.list.innerHTML = folderRowsHtml + filesHtml;
+    el.list.innerHTML = `<div class="journal-tree" role="tree" aria-label="Journal files">${treeHtml}</div>`;
+    el.list.scrollTop = previousScroll;
 
     el.list.querySelectorAll(".journal-item[data-path]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -314,20 +325,18 @@ export async function initJournalTool(deps = {}) {
         }
       });
     });
-    el.list.querySelectorAll(".journal-folder-open[data-folder]").forEach((btn) => {
+    el.list.querySelectorAll(".journal-tree-main[data-folder]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const folder = btn.dataset.folder;
-        if (!folder) return;
-        folderFilter = folderFilter === folder ? "" : folder;
+        if (!folder || q) return;
+        if (expandedFolders.has(folder)) expandedFolders.delete(folder);
+        else expandedFolders.add(folder);
         renderFileList();
       });
     });
-    el.list.querySelector("[data-folder-clear]")?.addEventListener("click", () => {
-      folderFilter = "";
-      renderFileList();
-    });
     el.list.querySelectorAll(".journal-folder-rename[data-rename-folder]").forEach((btn) => {
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
         const folder = btn.dataset.renameFolder;
         if (folder) renameFolder(folder).catch(() => {});
       });
@@ -346,7 +355,6 @@ export async function initJournalTool(deps = {}) {
     }
     repoFiles = Array.isArray(filesRes.files) ? filesRes.files : [];
     repoFolders = foldersRes?.ok && Array.isArray(foldersRes.folders) ? foldersRes.folders : [];
-    if (folderFilter && !repoFolders.includes(folderFilter)) folderFilter = "";
     renderFileList();
   }
 
@@ -436,6 +444,7 @@ export async function initJournalTool(deps = {}) {
     showConflict(false);
     setEditorValue(res.content);
     if (el.when) el.when.textContent = res.path;
+    expandPathAncestors(res.path);
     renderStats(res.content);
     applyModeChrome();
     renderFileList();
@@ -519,6 +528,8 @@ export async function initJournalTool(deps = {}) {
       setStatus(res?.error || "Could not create folder.", { sticky: true });
       return;
     }
+    expandedFolders.add(norm);
+    expandPathAncestors(norm);
     setStatus(`Created folder ${norm}`);
     toast?.(`Created folder ${norm}`);
     await refreshFileList();
@@ -548,8 +559,19 @@ export async function initJournalTool(deps = {}) {
       if (currentBaseline) currentBaseline.path = nextPath;
       if (el.when) el.when.textContent = nextPath;
     }
-    if (folderFilter === oldFolder || folderFilter.startsWith(oldPrefix)) {
-      folderFilter = res.newPath + folderFilter.slice(oldFolder.length);
+    for (const folder of [...expandedFolders]) {
+      if (folder === oldFolder) {
+        expandedFolders.delete(folder);
+        expandedFolders.add(res.newPath);
+      } else if (folder.startsWith(oldPrefix)) {
+        expandedFolders.delete(folder);
+        expandedFolders.add(res.newPath + "/" + folder.slice(oldPrefix.length));
+      }
+    }
+    expandedFolders.add(res.newPath);
+    expandPathAncestors(res.newPath);
+    if (currentPath && currentPath.startsWith(res.newPath + "/")) {
+      expandPathAncestors(currentPath);
     }
     setStatus(`Renamed folder to ${res.newPath}`);
     await refreshFileList();
@@ -599,6 +621,7 @@ export async function initJournalTool(deps = {}) {
     currentPath = res.newPath;
     if (currentBaseline) currentBaseline.path = currentPath;
     if (el.when) el.when.textContent = currentPath;
+    expandPathAncestors(currentPath);
     await refreshFileList();
     setStatus(`Renamed to ${currentPath}`);
   }
@@ -714,6 +737,7 @@ export async function initJournalTool(deps = {}) {
     mode = resolveJournalMode({ bridge, homeInfo });
     applyModeChrome();
     if (mode === JOURNAL_MODES.DESKTOP_FILESYSTEM) {
+      expandedFolders.clear();
       await refreshFileList();
       if (repoFiles.length) {
         const structure = parseRepoStructure(repoFiles.map((f) => f.path));
@@ -760,7 +784,7 @@ export async function initJournalTool(deps = {}) {
     homeInfo = await callBridge(bridge, "getHomeInfo");
     repoFiles = [];
     repoFolders = [];
-    folderFilter = "";
+    expandedFolders.clear();
     currentPath = null;
     currentBaseline = null;
     mode = JOURNAL_MODES.DESKTOP_ONBOARDING;
@@ -771,6 +795,10 @@ export async function initJournalTool(deps = {}) {
   el.newFolderBtn?.addEventListener("click", () => createNewFolder().catch(() => {}));
   el.quickCaptureBtn?.addEventListener("click", () => createQuickCaptureNote().catch(() => {}));
   el.refreshBtn?.addEventListener("click", () => refreshFileList().catch(() => {}));
+  el.collapseBtn?.addEventListener("click", () => {
+    expandedFolders.clear();
+    renderFileList();
+  });
   el.renameBtn?.addEventListener("click", () => renameCurrentFile().catch(() => {}));
   el.search?.addEventListener("input", () => {
     query = el.search.value || "";
@@ -902,6 +930,7 @@ export async function initJournalTool(deps = {}) {
   applyModeChrome();
 
   if (mode === JOURNAL_MODES.DESKTOP_FILESYSTEM) {
+    expandedFolders.clear();
     await refreshFileList();
     if (repoFiles.length) {
       const structure = parseRepoStructure(repoFiles.map((f) => f.path));
