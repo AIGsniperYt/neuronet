@@ -34,6 +34,7 @@ const SKIP_NAMES = new Set([
   "docs",
   "todo.md",
   "README.md",
+  "CHANGELOG.md",
   "SNAPSHOTS.md",
   "LICENSE.md",
   "package.json",
