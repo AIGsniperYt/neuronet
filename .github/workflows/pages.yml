@@ -2,7 +2,6 @@ name: Deploy NeuroNet showcase and Linux APT repository
 on:
   push:
     branches: [main]
-    tags: ["v*"]
   release:
     types: [published]
   workflow_dispatch:
@@ -60,14 +59,9 @@ jobs:
               label="$INPUT_LABEL"
               description="$INPUT_DESCRIPTION"
             fi
-          elif [ "$EVENT_NAME" = "push" ] && [ "$REF_TYPE" = "tag" ] && [[ "$REF_NAME" == v* ]]; then
-            requested=true
-            ref="$REF_NAME"
-            version="$REF_NAME"
           elif [ "$EVENT_NAME" = "release" ] && [ -n "$RELEASE_TAG" ] && [[ "$RELEASE_TAG" == v* ]]; then
             requested=true
             ref="$RELEASE_TAG"
-            version="$RELEASE_TAG"
           fi
           {
             echo "requested=$requested"
@@ -92,13 +86,17 @@ jobs:
         if: steps.request.outputs.requested == 'true'
         env:
           EVENT_NAME: ${{ github.event_name }}
-          VERSION: ${{ steps.request.outputs.version }}
+          REF: ${{ steps.request.outputs.ref }}
         run: |
           set -euo pipefail
           enabled=true
-          if [ "$EVENT_NAME" = "release" ] && [ -n "$VERSION" ] && [ -f "dist/showcase/$VERSION/showcase-meta.json" ]; then
-            echo "Snapshot $VERSION already exists; skipping duplicate release snapshot."
-            enabled=false
+          # A rerun is complete only when this ref already has a numbered snapshot.
+          # This allows the first corrected run to replace a semver-named folder.
+          if [ "$EVENT_NAME" = "release" ] && [ -f "dist/showcase/versions.json" ]; then
+            if jq -e --arg ref "$REF" '.[] | select(.ref == $ref and (.version | test("^v[0-9]+$")))' dist/showcase/versions.json >/dev/null; then
+              echo "Release $REF already has a numbered showcase snapshot; skipping."
+              enabled=false
+            fi
           fi
           echo "enabled=$enabled" >> "$GITHUB_OUTPUT"
       - name: Checkout workflow scripts
