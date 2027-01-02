@@ -214,7 +214,7 @@ function nextSequentialVersion() {
   const versions = loadVersions().map((entry) => entry.version);
   let highest = -1;
   for (const name of [...versions, ...fs.readdirSync(showcaseDir)]) {
-    const match = String(name || "").match(/^v(\\d+)$/i);
+    const match = String(name || "").match(/^v(\d+)$/i);
     if (match) highest = Math.max(highest, Number(match[1]));
   }
   return `v${highest + 1}`;
@@ -225,7 +225,7 @@ function detectVersion() {
 
   const refName = String(ref || "").replace(/^refs\/(tags|heads)\//, "");
   // Semantic release tags identify source code, not showcase chronology.
-  if (/^v\\d+\\.\\d+\\.\\d+(?:[-+].*)?$/i.test(refName)) {
+  if (/^v\d+\.\d+\.\d+(?:[-+].*)?$/i.test(refName)) {
     return nextSequentialVersion();
   }
   // Historical refs such as v8 retain their explicit showcase identity.
@@ -711,7 +711,7 @@ function main() {
     // Migrate a previous semver-named snapshot for this same source ref.
     // Never remove numbered historical snapshots; only retire non-vN aliases.
     for (const old of previousVersions) {
-      if (old.ref !== ref || old.version === version || /^v\\d+$/i.test(old.version)) continue;
+      if (old.ref !== ref || old.version === version || /^v\d+$/i.test(old.version)) continue;
       fs.rmSync(path.join(showcaseDir, old.version), { recursive: true, force: true });
     }
     const versions = previousVersions.filter((item) =>
