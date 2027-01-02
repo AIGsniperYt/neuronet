@@ -2,7 +2,7 @@
 
 NeuroNet is a connected learning workspace for organising study, tracking topics, practising with questions, recording mistakes and reviewing progress.
 
-- **Latest desktop release:** [v0.1.3](https://github.com/AIGsniperYt/neuronet/releases/tag/v0.1.3)
+- **Latest desktop release:** [v0.2.0](https://github.com/AIGsniperYt/neuronet/releases/tag/v0.2.0)
 - **Showcase:** https://aigsniperyt.github.io/neuronet/showcase/
 - **Source repository:** https://github.com/AIGsniperYt/neuronet
 
@@ -21,8 +21,8 @@ The installer checks that the system is supported, verifies the repository signi
 
 You can also download the packages directly:
 
-- [Ubuntu/Kubuntu 26.04 — amd64](https://github.com/AIGsniperYt/neuronet/releases/download/v0.1.3/neuronet-ubuntu-26.04-amd64.deb)
-- [Ubuntu/Kubuntu 24.04 — amd64](https://github.com/AIGsniperYt/neuronet/releases/download/v0.1.3/neuronet-ubuntu-24.04-amd64.deb)
+- [Ubuntu/Kubuntu 26.04 — amd64](https://github.com/AIGsniperYt/neuronet/releases/download/v0.2.0/neuronet-ubuntu-26.04-amd64.deb)
+- [Ubuntu/Kubuntu 24.04 — amd64](https://github.com/AIGsniperYt/neuronet/releases/download/v0.2.0/neuronet-ubuntu-24.04-amd64.deb)
 
 After installation, launch **NeuroNet** from your application menu, or run:
 

@@ -16,7 +16,7 @@ same SPA and tools in a native Qt window rather than maintaining a second UI.
 - The application can use the source checkout during development or installed files under `share/neuronet/frontend`.
 
 The Linux host is published as a Debian package for Ubuntu/Kubuntu 24.04 and
-26.04 on x86-64. Release v0.1.3 is available from the GitHub Releases page and
+26.04 on x86-64. Release v0.2.0 is available from the GitHub Releases page and
 the signed NeuroNet APT repository. The package has been installed and
 exercised on the maintainer's Ubuntu 26.04/Kubuntu system. A clean virtual
 machine install-and-upgrade acceptance test remains outstanding.
