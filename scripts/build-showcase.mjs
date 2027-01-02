@@ -403,7 +403,7 @@ function loadVersions() {
 }
 
 function versionRank(version) {
-  const match = String(version || "").match(/(\d+)/);
+  const match = String(version || "").match(/^v(\d+)$/i);
   return match ? Number(match[1]) : -1;
 }
 
