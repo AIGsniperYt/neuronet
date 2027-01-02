@@ -8,8 +8,8 @@
 (() => {
   "use strict";
 
-  const DB_NAME = "neuronet-showcase-v0.2.0";
-  const VERSION = "v0.2.0";
+  const DB_NAME = "neuronet-showcase-v12";
+  const VERSION = "v12";
   const TARGET_STORES = ["nodes","quotes","cues","tags","cards","heaps"];
   const FLAG = `neuronet-showcase-seeded:${VERSION}`;
 

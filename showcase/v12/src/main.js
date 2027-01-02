@@ -52,7 +52,7 @@ let DB_READY = false;
 let resolveDbReady;
 const dbReady = new Promise((resolve) => { resolveDbReady = resolve; });
 const DEMO_MODE = true; // production uses the canonical "neuronet" local database
-window.APP_VERSION = "showcase-v0.2.0"; // change per branch
+window.APP_VERSION = "showcase-v12"; // change per branch
 window.DEMO_MODE = DEMO_MODE;
 const AUTH_ENABLED = false;
 const CLOUD_SYNC_ENABLED = false; // live Cloudflare bridge verified; begin controlled end-to-end acceptance

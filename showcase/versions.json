@@ -194,14 +194,22 @@
     ]
   },
   {
-    "version": "v0.2.0",
-    "label": "Version v0.2.0",
-    "description": "Snapshot of v0.2.0 at 22c33ec.",
+    "version": "v12",
+    "label": "Desktop Journal + local files",
+    "description": "The Journal gains a native desktop Markdown workspace, while browser scratchpad notes remain cloud-synced. The release also hardens file saving, conflict handling and the release-to-showcase pipeline.",
     "ref": "v0.2.0",
     "commit": "22c33ec508fa78e194a7aec16bf296a451d49c03",
     "committedAt": "2027-01-02T13:46:52Z",
     "addedAt": "2027-01-02T13:49:27.486Z",
-    "path": "v0.2.0/",
-    "features": []
+    "path": "v12/",
+    "features": [
+      "Choose a local Journal home folder in the Qt desktop app and work directly with Markdown files",
+      "Hierarchical folder and note explorer, including empty folders, search and folder counts",
+      "Quick capture, folder creation and note renaming from the Journal",
+      "Atomic file writes with conflict detection and path confinement to the chosen folder",
+      "Browser scratchpad remains a separate cloud-synced note; local Markdown files are not uploaded",
+      "Improved Journal sync handling and clearer save-failure reporting",
+      "Native filesystem bridge tests in the desktop build"
+    ]
   }
 ]
