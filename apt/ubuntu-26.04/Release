@@ -1,0 +1,17 @@
+Date: Sat, 02 Jan 2027 13:50:52 +0000
+MD5Sum:
+ 32635c4da430f4ec414d7418ee2ddde3              810 Packages
+ 8bb7b35b33b17be7772b9932e431062b              485 Packages.gz
+ c15fb3b19799f47bed681dd40d717866               38 Release
+SHA1:
+ 27f80fa0e6f5fe8c0f2ef962d4c31abd3dd2ed6f              810 Packages
+ 8b69021a5064d342ac51b56468c8dd7a7cf1692b              485 Packages.gz
+ 08a41baf7e22dbe21b377f91a103da93360b39e4               38 Release
+SHA256:
+ 2b45fdff9bc1c1d8b2d964e05e7960dd217507a4538d96131e07a26309e6dc69              810 Packages
+ 538b60d3da593a21d3eb2a936cb3ff72a5f339d6169190cadfc44baff68e181a              485 Packages.gz
+ 1b53fc6934a9fb8cc995e2fb8db91e42679ad66e5348cab115d177b2715d3c15               38 Release
+SHA512:
+ 968ca5b4348ddb7813c14c99295f444bad73714b890b3217b610221f324b1f0188d01b9e7a8f6c724d8e748ea55b9fb1995fb5938a2accbd88b6eb52ba0b8fb2              810 Packages
+ 91019305e894fff4f74d440a7b96db58af6d5549c7b711ac23a4e5cd23f66ca19e9b326894bc1735b72b9a07fdcef3394ecf48d826ea36985dd618cd94d35c29              485 Packages.gz
+ d9126755e009fc91459e3100f65a45259fe4c40fc027b5356288eb0be154bde6abdcb4b86d04ad2a7dd6586ff4e512eb37de3165776b78d6f7a8c4fd783a6430               38 Release

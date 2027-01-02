@@ -1,0 +1,16 @@
+Package: neuronet-desktop
+Version: 0.2.0
+Architecture: amd64
+Maintainer: AIGsniperYt
+Installed-Size: 6943
+Depends: libqt6webenginecore6-bin, libc6 (>= 2.34), libgcc-s1 (>= 3.0), libqt6core6t64 (>= 6.10.2), libqt6gui6 (>= 6.1.2), libqt6network6 (>= 6.1.2), libqt6webchannel6 (>= 6.6.0), libqt6webenginecore6 (>= 6.6.0), libqt6webenginecore6-bin (>= 6.6.0), libqt6webenginewidgets6 (>= 6.6.0), libqt6widgets6 (>= 6.1.2), libstdc++6 (>= 5)
+Filename: ./neuronet-ubuntu-26.04-amd64.deb
+Size: 2259586
+MD5sum: cadc50c642c5549e29814a47e6a997ff
+SHA1: 0bd37f72d65ebc24e698577c36fcfc78a0ca8985
+SHA256: 0b55346304e37b0916f68f9ef7439557581c3a595699cfeda61b7074312fb9f1
+Section: education
+Priority: optional
+Description: NeuroNet native desktop application
+ Native Qt desktop host for NeuroNet, including the web frontend.
+
