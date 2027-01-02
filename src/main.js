@@ -848,8 +848,9 @@ async function loadTool(toolName, context = {}) {
     scheduler: window.__neuronetSchedulerCleanup
   }[currentToolName];
   if (typeof previousCleanup === "function") {
-    const cleanupResult = previousCleanup();
-    if (cleanupResult && typeof cleanupResult.then === "function") await cleanupResult;
+    let cleanupResult = previousCleanup();
+    if (cleanupResult && typeof cleanupResult.then === "function") cleanupResult = await cleanupResult;
+    if (cleanupResult === false) return false;
   }
 
   if (currentToolName && currentToolName !== toolName) previousToolName = currentToolName;

@@ -66,6 +66,21 @@ install(FILES packaging/neuronet.png
     DESTINATION "${CMAKE_INSTALL_DATADIR}/icons/hicolor/512x512/apps"
 )
 
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(test_native_fs_bridge
+        test_native_fs_bridge.cpp
+        nativeFilesystemBridge.cpp
+        nativeFilesystemBridge.h
+    )
+    target_link_libraries(test_native_fs_bridge PRIVATE
+        Qt6::Widgets
+        Qt6::Core
+    )
+    add_test(NAME test_native_fs_bridge COMMAND test_native_fs_bridge)
+    set_tests_properties(test_native_fs_bridge PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+endif()
+
 # Kubuntu / Ubuntu DEB package. Runtime library dependencies are discovered
 # from the executable; WebEngine's helper process is an explicit dependency
 # because Qt launches it separately from the main executable.

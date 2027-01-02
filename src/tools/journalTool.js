@@ -41,6 +41,7 @@ export async function initJournalTool(deps = {}) {
     refreshBtn: $("journalRefreshBtn"),
     newNoteBtn: $("journalNewNoteBtn"),
     newFolderBtn: $("journalNewFolderBtn"),
+    quickCaptureBtn: $("journalQuickCaptureBtn"),
     listMeta: $("journalListMeta"),
     list: $("journalList"),
     when: $("journalWhen"),
@@ -66,6 +67,8 @@ export async function initJournalTool(deps = {}) {
   let homeInfo = null;
   let mode = JOURNAL_MODES.BROWSER_SCRATCHPAD;
   let repoFiles = [];
+  let repoFolders = [];
+  let folderFilter = "";
   let currentPath = null;
   let currentBaseline = null; // { path, content, hash, size, mtimeMs }
   let conflictPending = false;
@@ -76,10 +79,13 @@ export async function initJournalTool(deps = {}) {
   let dirty = false;
   let saving = false;
   let saveQueued = false;
+  let closing = false;
+  let activeSavePromise = null;
   let query = "";
   let promptSeed = Date.now();
   let promptDismissed = false;
   let scratchpadRecord = null;
+  let scratchpadReadFailed = false;
   let suppressEditorChange = false;
 
   function esc(value) {
@@ -169,14 +175,14 @@ export async function initJournalTool(deps = {}) {
         ? "Desktop · Local folder"
         : isOnboarding
           ? "Desktop · Setup"
-          : "Browser · Scratchpad";
+          : "Scratchpad · Cloud-synced";
     }
     if (el.subtitle) {
       el.subtitle.textContent = isDesktopFs
         ? "Writing directly to Markdown files in your chosen home folder. Nothing in this folder is uploaded to the cloud."
         : isOnboarding
           ? "Choose a local home folder to manage your Markdown journal, or start writing in the scratchpad."
-          : "One portable scratchpad note for quick writing on the go.";
+          : "This is your single fixed scratchpad file. Write anywhere, copy it wherever you like, or clear it to reuse.";
     }
     if (el.modeNote) {
       if (isDesktopFs) {
@@ -186,8 +192,8 @@ export async function initJournalTool(deps = {}) {
           : "Local home folder · .git/ untouched · never synced to cloud.";
       } else {
         el.modeNote.textContent = bridge
-          ? "Scratchpad mode (no home folder selected). Choose a home folder anytime to switch to local Markdown files."
-          : "Browser scratchpad · one note stored locally (copy to your desktop journal when home). Full filesystem journals require the desktop app.";
+          ? "Scratchpad (id: scratchpad) — the only cloud-synced journal note. Choose a home folder anytime to switch to your local Markdown files."
+          : "Scratchpad (id: scratchpad) — one cloud-synced note you can copy anywhere and clear to reuse. Full local Markdown folders require the desktop app.";
       }
     }
   }
@@ -206,7 +212,11 @@ export async function initJournalTool(deps = {}) {
 
   function renderFileList() {
     if (!el.list) return;
-    const paths = repoFiles.map((f) => f.path);
+    const allPaths = repoFiles.map((f) => f.path);
+    const folderPrefix = folderFilter ? `${folderFilter}/` : "";
+    const paths = folderFilter
+      ? allPaths.filter((path) => path.startsWith(folderPrefix))
+      : allPaths;
     const structure = parseRepoStructure(paths);
     const q = query.trim().toLowerCase();
     const match = (item) => !q || item.path.toLowerCase().includes(q);
@@ -226,38 +236,77 @@ export async function initJournalTool(deps = {}) {
       if (items.length) sections.push({ label: folder, items });
     }
 
+    const folders = [...new Set(repoFolders)].sort();
+    const shownFolders = q
+      ? folders.filter((folder) => folder.toLowerCase().includes(q))
+      : folders;
+    const folderRowsHtml = shownFolders.length || folderFilter ? `
+      <div class="journal-group journal-folders">
+        <div class="journal-month">Folders</div>
+        ${folderFilter ? `
+          <button type="button" class="journal-folder-row journal-folder-all" data-folder-clear>
+            <span class="journal-folder-open"><i class="fa-solid fa-layer-group" aria-hidden="true"></i><span>All files</span></span>
+          </button>
+        ` : ""}
+        ${shownFolders.map((folder) => {
+          const count = allPaths.filter((path) => path.startsWith(`${folder}/`)).length;
+          return `
+            <div class="journal-folder-row${folder === folderFilter ? " active" : ""}">
+              <button type="button" class="journal-folder-open" data-folder="${esc(folder)}" title="Show files in ${esc(folder)}">
+                <i class="fa-solid fa-folder" aria-hidden="true"></i>
+                <span>${esc(folder)}</span>
+                <span class="journal-folder-count">${count || "empty"}</span>
+              </button>
+              <button type="button" class="journal-folder-rename" data-rename-folder="${esc(folder)}" title="Rename folder">
+                <i class="fa-solid fa-pen" aria-hidden="true"></i>
+              </button>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    ` : "";
+
     const total = paths.length;
     if (el.listMeta) {
       const shown = sections.reduce((n, s) => n + s.items.length, 0);
+      const scope = folderFilter ? ` in ${folderFilter}` : "";
       el.listMeta.textContent = total
-        ? (q ? `${shown} of ${total} files` : `${total} Markdown ${total === 1 ? "file" : "files"}`)
-        : "No Markdown files yet. Click New entry to start today's file.";
+        ? (q ? `${shown} of ${total} files${scope}` : `${total} Markdown ${total === 1 ? "file" : "files"}${scope}`)
+        : (folderFilter
+          ? `No Markdown files in ${folderFilter}`
+          : (folders.length ? `${folders.length} ${folders.length === 1 ? "folder" : "folders"}` : "No Markdown files yet. Click New entry to start today's file."));
     }
 
-    if (!sections.length) {
+    if (!sections.length && !folderRowsHtml) {
       el.list.innerHTML = `<div class="journal-empty-list">${esc(
         total ? "No files match your search." : "Press New entry to create today's dated file."
       )}</div>`;
       return;
     }
 
-    el.list.innerHTML = sections.map((section) => `
-      <div class="journal-group">
-        <div class="journal-month">${esc(section.label)}</div>
-        ${section.items.map((item) => {
-          const active = item.path === currentPath;
-          const label = deriveDisplayLabel(item.path, "");
-          return `
-            <button type="button" class="journal-item${active ? " active" : ""}" data-path="${esc(item.path)}">
-              <div class="journal-item-title">${esc(label)}</div>
-              <div class="journal-item-meta">${esc(item.path)}</div>
-            </button>
-          `;
-        }).join("")}
-      </div>
-    `).join("");
+    const filesHtml = sections.length
+      ? sections.map((section) => `
+        <div class="journal-group">
+          <div class="journal-month">${esc(section.label)}</div>
+          ${section.items.map((item) => {
+            const active = item.path === currentPath;
+            const label = deriveDisplayLabel(item.path, "");
+            return `
+              <button type="button" class="journal-item${active ? " active" : ""}" data-path="${esc(item.path)}">
+                <div class="journal-item-title">${esc(label)}</div>
+                <div class="journal-item-meta">${esc(item.path)}</div>
+              </button>
+            `;
+          }).join("")}
+        </div>
+      `).join("")
+      : `<div class="journal-empty-list">${esc(
+        folderFilter ? `No Markdown files in ${folderFilter}.` : "No files match your search."
+      )}</div>`;
 
-    el.list.querySelectorAll(".journal-item").forEach((btn) => {
+    el.list.innerHTML = folderRowsHtml + filesHtml;
+
+    el.list.querySelectorAll(".journal-item[data-path]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const path = btn.dataset.path;
         if (path && path !== currentPath) {
@@ -265,16 +314,39 @@ export async function initJournalTool(deps = {}) {
         }
       });
     });
+    el.list.querySelectorAll(".journal-folder-open[data-folder]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const folder = btn.dataset.folder;
+        if (!folder) return;
+        folderFilter = folderFilter === folder ? "" : folder;
+        renderFileList();
+      });
+    });
+    el.list.querySelector("[data-folder-clear]")?.addEventListener("click", () => {
+      folderFilter = "";
+      renderFileList();
+    });
+    el.list.querySelectorAll(".journal-folder-rename[data-rename-folder]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const folder = btn.dataset.renameFolder;
+        if (folder) renameFolder(folder).catch(() => {});
+      });
+    });
   }
 
   async function refreshFileList() {
     if (!bridge || mode !== JOURNAL_MODES.DESKTOP_FILESYSTEM) return;
-    const res = await callBridge(bridge, "listMarkdownFiles");
-    if (!res?.ok) {
-      setStatus(res?.error || "Could not list home folder.", { sticky: true });
+    const [filesRes, foldersRes] = await Promise.all([
+      callBridge(bridge, "listMarkdownFiles"),
+      callBridge(bridge, "listFolders")
+    ]);
+    if (!filesRes?.ok) {
+      setStatus(filesRes?.error || "Could not list home folder.", { sticky: true });
       return;
     }
-    repoFiles = Array.isArray(res.files) ? res.files : [];
+    repoFiles = Array.isArray(filesRes.files) ? filesRes.files : [];
+    repoFolders = foldersRes?.ok && Array.isArray(foldersRes.folders) ? foldersRes.folders : [];
+    if (folderFilter && !repoFolders.includes(folderFilter)) folderFilter = "";
     renderFileList();
   }
 
@@ -292,42 +364,47 @@ export async function initJournalTool(deps = {}) {
       return false;
     }
     saving = true;
-    try {
-      let expectedHash = currentBaseline?.hash || "";
-      if (force) {
-        const latest = await callBridge(bridge, "readFile", currentPath);
-        if (latest?.ok && latest.hash) expectedHash = latest.hash;
-      }
-      const res = await callBridge(bridge, "writeFileAtomic", currentPath, next, expectedHash, false);
-      if (!res?.ok) {
-        if (res?.conflict) {
-          showConflict(true);
-          setStatus("External edit detected — choose Reload or Keep mine.", { sticky: true });
+    const promise = (async () => {
+      try {
+        let expectedHash = currentBaseline?.hash || "";
+        if (force) {
+          const latest = await callBridge(bridge, "readFile", currentPath);
+          if (latest?.ok && latest.hash) expectedHash = latest.hash;
+        }
+        const res = await callBridge(bridge, "writeFileAtomic", currentPath, next, expectedHash, false);
+        if (!res?.ok) {
+          if (res?.conflict) {
+            showConflict(true);
+            setStatus("External edit detected — choose Reload or Keep mine.", { sticky: true });
+            return false;
+          }
+          setStatus(res?.error || "Save failed. Your text is safe in the editor.", { sticky: true });
           return false;
         }
-        setStatus(res?.error || "Save failed. Your text is safe in the editor.", { sticky: true });
-        return false;
+        currentBaseline = {
+          path: currentPath,
+          content: next,
+          hash: res.hash,
+          size: res.size,
+          mtimeMs: res.mtimeMs
+        };
+        dirty = readEditorValue() !== next;
+        showConflict(false);
+        renderStats(readEditorValue());
+        setStatus("Saved");
+        await refreshFileList();
+        return true;
+      } finally {
+        saving = false;
+        activeSavePromise = null;
+        if (saveQueued && !disposed && !closing && !conflictPending) {
+          saveQueued = false;
+          flushDesktopSave().catch(() => {});
+        }
       }
-      currentBaseline = {
-        path: currentPath,
-        content: next,
-        hash: res.hash,
-        size: res.size,
-        mtimeMs: res.mtimeMs
-      };
-      dirty = readEditorValue() !== next;
-      showConflict(false);
-      renderStats(readEditorValue());
-      setStatus("Saved");
-      await refreshFileList();
-      return true;
-    } finally {
-      saving = false;
-      if (saveQueued && !disposed && !conflictPending) {
-        saveQueued = false;
-        flushDesktopSave().catch(() => {});
-      }
-    }
+    })();
+    activeSavePromise = promise;
+    return promise;
   }
 
   async function openDesktopFile(relPath, { forceDiscard = false } = {}) {
@@ -396,6 +473,13 @@ export async function initJournalTool(deps = {}) {
   }
 
   async function createNewNote() {
+    if (currentPath && (dirty || conflictPending)) {
+      const saved = await flushDesktopSave();
+      if (!saved) {
+        setStatus("Save or resolve the conflict before creating a new note.", { sticky: true });
+        return;
+      }
+    }
     const raw = await promptTextInput("New note", "Relative Markdown path (e.g. vms/02-01-2027-cardiology.md):", "notes/untitled.md");
     if (!raw) return;
     const withExt = raw.trim().toLowerCase().endsWith(".md") ? raw.trim() : `${raw.trim()}.md`;
@@ -437,6 +521,60 @@ export async function initJournalTool(deps = {}) {
     }
     setStatus(`Created folder ${norm}`);
     toast?.(`Created folder ${norm}`);
+    await refreshFileList();
+  }
+
+  async function renameFolder(oldFolder) {
+    if (currentPath && currentPath.startsWith(oldFolder + "/") && (dirty || conflictPending)) {
+      const saved = await flushDesktopSave();
+      if (!saved) {
+        setStatus("Save or resolve the conflict before renaming this folder.", { sticky: true });
+        return;
+      }
+    }
+    const raw = await promptTextInput("Rename folder", "New relative folder path:", oldFolder);
+    if (!raw) return;
+    const norm = normalizeSafeRelativePath(raw.trim());
+    if (!norm || norm === oldFolder) return;
+    const res = await callBridge(bridge, "renameEntry", oldFolder, norm);
+    if (!res?.ok) {
+      setStatus(res?.error || "Could not rename folder.", { sticky: true });
+      return;
+    }
+    const oldPrefix = oldFolder + "/";
+    if (currentPath && currentPath.startsWith(oldPrefix)) {
+      const nextPath = res.newPath + "/" + currentPath.slice(oldPrefix.length);
+      currentPath = nextPath;
+      if (currentBaseline) currentBaseline.path = nextPath;
+      if (el.when) el.when.textContent = nextPath;
+    }
+    if (folderFilter === oldFolder || folderFilter.startsWith(oldPrefix)) {
+      folderFilter = res.newPath + folderFilter.slice(oldFolder.length);
+    }
+    setStatus(`Renamed folder to ${res.newPath}`);
+    await refreshFileList();
+  }
+
+  async function createQuickCaptureNote() {
+    if (currentPath && (dirty || conflictPending)) {
+      const saved = await flushDesktopSave();
+      if (!saved) {
+        setStatus("Save or resolve the conflict before creating a capture.", { sticky: true });
+        return;
+      }
+    }
+    const title = await promptTextInput("Quick capture", "Capture title (saved under inbox/YYYY/MM/DD/):", "");
+    if (title === null) return;
+    const body = await promptTextInput("Quick capture", "Capture text:", "");
+    if (body === null) return;
+    const res = await callBridge(bridge, "createQuickCapture", title.trim(), body, toDateKey(Date.now()));
+    if (!res?.ok) {
+      setStatus(res?.error || "Could not create quick capture.", { sticky: true });
+      return;
+    }
+    await refreshFileList();
+    const opened = await openDesktopFile(res.path);
+    if (opened) setStatus(`Saved capture ${res.path}`);
   }
 
   async function renameCurrentFile() {
@@ -468,9 +606,15 @@ export async function initJournalTool(deps = {}) {
   // ---------- Browser / Scratchpad helpers ----------
 
   async function loadScratchpad() {
+    scratchpadReadFailed = false;
     let record = null;
     if (typeof getJournal === "function") {
-      try { record = await getJournal(SCRATCHPAD_ID); } catch { record = null; }
+      try {
+        record = await getJournal(SCRATCHPAD_ID);
+      } catch {
+        scratchpadReadFailed = true;
+        setStatus("Could not read scratchpad storage — writes paused to avoid overwriting.", { sticky: true });
+      }
     }
     const now = Date.now();
     scratchpadRecord = record || {
@@ -492,6 +636,10 @@ export async function initJournalTool(deps = {}) {
 
   async function flushScratchpadSave() {
     if (mode !== JOURNAL_MODES.BROWSER_SCRATCHPAD) return true;
+    if (scratchpadReadFailed) {
+      setStatus("Could not read existing scratchpad earlier — reload before saving.", { sticky: true });
+      return false;
+    }
     const body = readEditorValue();
     if (scratchpadRecord && scratchpadRecord.body === body) {
       dirty = false;
@@ -511,7 +659,7 @@ export async function initJournalTool(deps = {}) {
         scratchpadRecord = next;
         dirty = readEditorValue() !== body;
         renderStats(readEditorValue());
-        setStatus("Saved locally");
+        setStatus("Saved scratchpad");
         return true;
       } catch {
         dirty = true;
@@ -539,10 +687,20 @@ export async function initJournalTool(deps = {}) {
 
   async function chooseHomeFolder() {
     if (!bridge) return;
+    if (saveTimer) {
+      clearTimeout(saveTimer);
+      saveTimer = null;
+    }
     if (mode === JOURNAL_MODES.DESKTOP_FILESYSTEM && currentPath && (dirty || conflictPending)) {
       const saved = await flushDesktopSave();
       if (!saved) {
         setStatus("Save or resolve the conflict before changing home folders.", { sticky: true });
+        return;
+      }
+    } else if (mode === JOURNAL_MODES.BROWSER_SCRATCHPAD && dirty) {
+      const saved = await flushScratchpadSave();
+      if (!saved) {
+        setStatus("Could not save scratchpad before switching to a home folder.", { sticky: true });
         return;
       }
     }
@@ -601,6 +759,8 @@ export async function initJournalTool(deps = {}) {
     await callBridge(bridge, "clearHomeFolder");
     homeInfo = await callBridge(bridge, "getHomeInfo");
     repoFiles = [];
+    repoFolders = [];
+    folderFilter = "";
     currentPath = null;
     currentBaseline = null;
     mode = JOURNAL_MODES.DESKTOP_ONBOARDING;
@@ -609,6 +769,7 @@ export async function initJournalTool(deps = {}) {
   el.newBtn?.addEventListener("click", () => openOrCreateTodayEntry().catch(() => {}));
   el.newNoteBtn?.addEventListener("click", () => createNewNote().catch(() => {}));
   el.newFolderBtn?.addEventListener("click", () => createNewFolder().catch(() => {}));
+  el.quickCaptureBtn?.addEventListener("click", () => createQuickCaptureNote().catch(() => {}));
   el.refreshBtn?.addEventListener("click", () => refreshFileList().catch(() => {}));
   el.renameBtn?.addEventListener("click", () => renameCurrentFile().catch(() => {}));
   el.search?.addEventListener("input", () => {
@@ -656,20 +817,74 @@ export async function initJournalTool(deps = {}) {
     scheduleSave();
   });
 
+  const onDbChange = (ev) => {
+    if (disposed || mode !== JOURNAL_MODES.BROWSER_SCRATCHPAD || dirty || saving) return;
+    const detail = ev?.detail || {};
+    if (detail.type === "sync-pull-applied" || detail.type === "sync-snapshot-applied" ||
+        (detail.type === "clear" && detail.store === "journals") ||
+        (detail.store === "journals" && Array.isArray(detail.ids) && detail.ids.includes(SCRATCHPAD_ID))) {
+      loadScratchpad().catch(() => {});
+    }
+  };
+  if (typeof document !== "undefined") {
+    document.addEventListener("db-change", onDbChange);
+  }
+
+  async function confirmDiscardUnsaved(message) {
+    if (dialog && typeof dialog.confirm === "function") {
+      return dialog.confirm(message, "Unsaved Journal changes");
+    }
+    if (typeof window !== "undefined" && typeof window.confirm === "function") {
+      return window.confirm(message);
+    }
+    return false;
+  }
+
   // Cleanup hook called by main.js when switching tools.
+  // Returns false to cancel a tool switch if unsaved text cannot be persisted
+  // and the user chooses to keep the draft open.
   window.__neuronetJournalCleanup = async () => {
-    const needsFlush = !!saveTimer || dirty || saving;
+    closing = true;
     if (saveTimer) {
       clearTimeout(saveTimer);
       saveTimer = null;
     }
-    if (needsFlush) {
-      if (mode === JOURNAL_MODES.DESKTOP_FILESYSTEM) await flushDesktopSave();
-      else if (mode === JOURNAL_MODES.BROWSER_SCRATCHPAD) await flushScratchpadSave();
+    while (activeSavePromise) {
+      try { await activeSavePromise; } catch { /* ignore */ }
+    }
+    let saveFailed = false;
+    if (dirty || saveQueued || conflictPending) {
+      saveQueued = false;
+      if (mode === JOURNAL_MODES.DESKTOP_FILESYSTEM) {
+        if (!(await flushDesktopSave())) saveFailed = true;
+      } else if (mode === JOURNAL_MODES.BROWSER_SCRATCHPAD) {
+        if (!(await flushScratchpadSave())) saveFailed = true;
+      }
+    }
+    if (saveFailed || dirty || conflictPending) {
+      const discard = await confirmDiscardUnsaved(
+        "Journal changes could not be saved. Leave Journal and discard this unsaved draft?"
+      );
+      if (!discard) {
+        closing = false;
+        setStatus(
+          "Unsaved Journal changes kept open. Resolve the save or conflict before switching tools.",
+          { sticky: true }
+        );
+        if (dirty && !conflictPending &&
+            (mode === JOURNAL_MODES.DESKTOP_FILESYSTEM || mode === JOURNAL_MODES.BROWSER_SCRATCHPAD)) {
+          scheduleSave();
+        }
+        return false;
+      }
     }
     disposed = true;
+    if (typeof document !== "undefined") {
+      document.removeEventListener("db-change", onDbChange);
+    }
     if (statusTimer) clearTimeout(statusTimer);
     try { editor?.destroy?.(); } catch { /* ignore */ }
+    return true;
   };
 
   // ---------- Auto-detect browser vs desktop host ----------

@@ -306,20 +306,38 @@ const SYNC_DB_CHANGE_TYPES = new Set([
   "upsert-examQuestion", "bulk-upsert-examQuestion", "delete-examQuestion",
   "upsert-examAttempt", "bulk-upsert-examAttempt", "delete-examAttempt",
   "upsert-errorLogEntry", "bulk-upsert-errorLogEntry", "delete-errorLogEntry",
+  "upsert-journal", "bulk-upsert-journal", "delete-journal",
   "sync-conflict-resolved"
+]);
+
+const SCRATCHPAD_COLLECTION = "journals";
+const SCRATCHPAD_RECORD_ID = "scratchpad";
+function isSyncAllowedTarget(collection, recordId) {
+  if (SYNC_COLLECTIONS.has(collection)) return true;
+  return collection === SCRATCHPAD_COLLECTION && String(recordId) === SCRATCHPAD_RECORD_ID;
+}
+
+const JOURNAL_SYNC_CHANGE_TYPES = new Set([
+  "upsert-journal", "bulk-upsert-journal", "delete-journal"
 ]);
 
 export function isCloudSyncRelevantChange(detail) {
   if (!detail || detail.remote) return false;
-  if (detail.type === "clear") return SYNC_COLLECTIONS.has(detail.store);
+  if (detail.type === "clear") {
+    return SYNC_COLLECTIONS.has(detail.store) ||
+      (detail.store === SCRATCHPAD_COLLECTION && detail.hadScratchpad === true);
+  }
   if (!SYNC_DB_CHANGE_TYPES.has(detail.type)) return false;
+  if (detail.store === SCRATCHPAD_COLLECTION || JOURNAL_SYNC_CHANGE_TYPES.has(detail.type)) {
+    return Array.isArray(detail.ids) && detail.ids.some((id) => String(id) === SCRATCHPAD_RECORD_ID);
+  }
   return !detail.store || SYNC_COLLECTIONS.has(detail.store);
 }
 function syncRecordKey(collection, recordId) { return collection + "\u001f" + String(recordId); }
 function mutationTransaction(storeName) {
   const names = Array.isArray(storeName) ? storeName : [storeName];
   const stores = new Set(names);
-  if (names.some((name) => SYNC_COLLECTIONS.has(name))) {
+  if (names.some((name) => SYNC_COLLECTIONS.has(name) || name === SCRATCHPAD_COLLECTION)) {
     stores.add("syncOutbox");
     stores.add("syncState");
   }
@@ -413,7 +431,7 @@ function cardContentChanged(previous, next) {
   return JSON.stringify(signature(previous)) !== JSON.stringify(signature(next));
 }
 function queueSyncUpsert(tx, collection, record) {
-  if (!SYNC_COLLECTIONS.has(collection) || !record?.id) return;
+  if (!record?.id || !isSyncAllowedTarget(collection, record.id)) return;
   const recordId = String(record.id);
   const key = syncRecordKey(collection, recordId);
   const store = tx.objectStore("syncOutbox");
@@ -443,7 +461,7 @@ function queueSyncUpsert(tx, collection, record) {
   baseline.onsuccess = () => { baselineReady = true; write(); };
 }
 function queueSyncDelete(tx, collection, recordId) {
-  if (!SYNC_COLLECTIONS.has(collection) || recordId == null) return;
+  if (recordId == null || !isSyncAllowedTarget(collection, recordId)) return;
   const id = String(recordId);
   const key = syncRecordKey(collection, id);
   const store = tx.objectStore("syncOutbox");
@@ -3616,10 +3634,16 @@ export function addJournal(entry) {
       return;
     }
     const record = normalizeJournalEntry(entry);
-    const tx = db.transaction("journals", "readwrite");
+    const syncScratchpad = record.id === "scratchpad";
+    const tx = syncScratchpad
+      ? mutationTransaction("journals")
+      : db.transaction("journals", "readwrite");
     tx.objectStore("journals").put(record);
+    if (syncScratchpad) {
+      queueSyncUpsert(tx, "journals", record);
+    }
     tx.oncomplete = () => {
-      emitDBChange({ type: "upsert-journal", ids: [record.id] });
+      emitDBChange({ type: "upsert-journal", store: "journals", ids: [record.id] });
       resolve(record);
     };
     tx.onerror = () => reject(tx.error);
@@ -3638,11 +3662,23 @@ export function addJournals(entries) {
       resolve([]);
       return;
     }
-    const tx = db.transaction("journals", "readwrite");
+    const hasScratchpad = records.some((record) => String(record.id) === SCRATCHPAD_RECORD_ID);
+    const tx = hasScratchpad
+      ? mutationTransaction("journals")
+      : db.transaction("journals", "readwrite");
     const store = tx.objectStore("journals");
-    for (const record of records) store.put(record);
+    for (const record of records) {
+      store.put(record);
+      if (String(record.id) === SCRATCHPAD_RECORD_ID) {
+        queueSyncUpsert(tx, "journals", record);
+      }
+    }
     tx.oncomplete = () => {
-      emitDBChange({ type: "bulk-upsert-journal", ids: records.map((record) => record.id) });
+      emitDBChange({
+        type: "bulk-upsert-journal",
+        store: "journals",
+        ids: records.map((record) => record.id)
+      });
       resolve(records);
     };
     tx.onerror = () => reject(tx.error);
@@ -3687,10 +3723,17 @@ export function deleteJournal(id) {
       resolve(id);
       return;
     }
-    const tx = db.transaction("journals", "readwrite");
+    const recordId = String(id);
+    const syncScratchpad = recordId === SCRATCHPAD_RECORD_ID;
+    const tx = syncScratchpad
+      ? mutationTransaction("journals")
+      : db.transaction("journals", "readwrite");
     tx.objectStore("journals").delete(id);
+    if (syncScratchpad) {
+      queueSyncDelete(tx, "journals", id);
+    }
     tx.oncomplete = () => {
-      emitDBChange({ type: "delete-journal", ids: [id] });
+      emitDBChange({ type: "delete-journal", store: "journals", ids: [recordId] });
       resolve(id);
     };
     tx.onerror = () => reject(tx.error);
@@ -3704,10 +3747,19 @@ export function clearJournals() {
       resolve();
       return;
     }
-    const tx = db.transaction("journals", "readwrite");
-    tx.objectStore("journals").clear();
+    const tx = mutationTransaction("journals");
+    const store = tx.objectStore("journals");
+    let hadScratchpad = false;
+    const scratchReq = store.get(SCRATCHPAD_RECORD_ID);
+    scratchReq.onsuccess = () => {
+      if (scratchReq.result) {
+        hadScratchpad = true;
+        queueSyncDelete(tx, "journals", SCRATCHPAD_RECORD_ID);
+      }
+      store.clear();
+    };
     tx.oncomplete = () => {
-      emitDBChange({ type: "clear", store: "journals" });
+      emitDBChange({ type: "clear", store: "journals", hadScratchpad });
       resolve();
     };
     tx.onerror = () => reject(tx.error);
@@ -4630,10 +4682,17 @@ export function getLocalSyncReplacementBundle() {
       return reject(new Error("Cloud replacement storage is unavailable"));
     }
     const collections = [...SYNC_COLLECTIONS];
-    const tx = db.transaction([...collections, "syncOutbox", "syncConflicts"], "readonly");
+    const hasJournals = db.objectStoreNames.contains(SCRATCHPAD_COLLECTION);
+    const txStores = hasJournals
+      ? [...collections, SCRATCHPAD_COLLECTION, "syncOutbox", "syncConflicts"]
+      : [...collections, "syncOutbox", "syncConflicts"];
+    const tx = db.transaction(txStores, "readonly");
     const requests = new Map();
     for (const collection of collections) {
       requests.set(collection, tx.objectStore(collection).getAll());
+    }
+    if (hasJournals) {
+      requests.set(SCRATCHPAD_COLLECTION, tx.objectStore(SCRATCHPAD_COLLECTION).get(SCRATCHPAD_RECORD_ID));
     }
     requests.set("outbox", tx.objectStore("syncOutbox").getAll());
     requests.set("conflicts", tx.objectStore("syncConflicts").getAll());
@@ -4641,20 +4700,23 @@ export function getLocalSyncReplacementBundle() {
     const result = { records: {}, queueToken: { outbox: [], conflicts: [] } };
     for (const [key, request] of requests) {
       request.onsuccess = () => {
-        const rows = request.result || [];
         if (key === "outbox") {
+          const rows = request.result || [];
           result.queueToken.outbox = rows.map((entry) => ({
             key: entry.key,
             operationId: String(entry.operationId || "")
           }));
         } else if (key === "conflicts") {
+          const rows = request.result || [];
           result.queueToken.conflicts = rows.map((entry) => ({
             key: entry.key,
             operationId: String(entry.localOperation?.operationId || ""),
             updatedAt: Number(entry.updatedAt) || 0
           }));
+        } else if (key === SCRATCHPAD_COLLECTION) {
+          result.records[key] = request.result ? [request.result] : [];
         } else {
-          result.records[key] = rows;
+          result.records[key] = request.result || [];
         }
       };
       request.onerror = () => reject(request.error);
@@ -4755,7 +4817,7 @@ export function resolveSyncConflict(collection, recordId, choice) {
     return Promise.reject(new Error("Choice must be local or remote"));
   }
   return new Promise((resolve, reject) => {
-    if (!db || !SYNC_COLLECTIONS.has(collection)) return reject(new Error("Unsupported sync collection"));
+    if (!db || !isSyncAllowedTarget(collection, recordId)) return reject(new Error("Unsupported sync collection"));
     const key = syncRecordKey(collection, recordId);
     const tx = db.transaction([collection, "syncOutbox", "syncMeta", "syncConflicts", "syncState"], "readwrite");
     const records = tx.objectStore(collection);
@@ -4842,7 +4904,7 @@ export function applyRemoteSyncChanges(changes = [], nextCursor = 0, baselineRev
     // same transaction creates competing reads against the same outbox row.
     const latestByRecord = new Map();
     for (const change of changes) {
-      if (!SYNC_COLLECTIONS.has(change.collection) || change.recordId == null) continue;
+      if (change.recordId == null || !isSyncAllowedTarget(change.collection, change.recordId)) continue;
       const key = syncRecordKey(change.collection, change.recordId);
       const previous = latestByRecord.get(key);
       if (!previous || Number(change.revision) >= Number(previous.revision)) {
@@ -5009,8 +5071,8 @@ export function stageSyncSnapshotPage(snapshotId, records = []) {
       }
     };
     for (const record of records) {
-      if (!record || !SYNC_COLLECTIONS.has(record.collection) ||
-          typeof record.recordId !== "string" || !record.recordId ||
+      if (!record || typeof record.recordId !== "string" || !record.recordId ||
+          !isSyncAllowedTarget(record.collection, record.recordId) ||
           !record.payload || String(record.payload.id) !== record.recordId ||
           !Number.isSafeInteger(Number(record.version)) || Number(record.version) < 1) {
         tx.abort();
@@ -5054,8 +5116,11 @@ export function completeSyncSnapshot(snapshotId, revision, compactedAt = 0, base
       return reject(new Error("Snapshot staging is unavailable"));
     }
     const names = [...SYNC_COLLECTIONS];
+    const hasJournals = db.objectStoreNames.contains(SCRATCHPAD_COLLECTION);
     const stores = [
-      ...names, "syncOutbox", "syncMeta", "syncConflicts",
+      ...names,
+      ...(hasJournals ? [SCRATCHPAD_COLLECTION] : []),
+      "syncOutbox", "syncMeta", "syncConflicts",
       "syncState", "syncSnapshotRecords"
     ];
     const tx = db.transaction(stores, "readwrite");
@@ -5069,7 +5134,7 @@ export function completeSyncSnapshot(snapshotId, revision, compactedAt = 0, base
       updatedAt: Date.now()
     });
     const data = { local: {} };
-    let remaining = names.length + 5;
+    let remaining = names.length + (hasJournals ? 1 : 0) + 5;
     let failed = false;
     let snapshotSummary = null;
 
@@ -5097,6 +5162,15 @@ export function completeSyncSnapshot(snapshotId, revision, compactedAt = 0, base
         if (remaining === 0 && !failed) reconcile();
       };
     });
+    if (hasJournals) {
+      const request = tx.objectStore(SCRATCHPAD_COLLECTION).get(SCRATCHPAD_RECORD_ID);
+      failRequest(request);
+      request.onsuccess = () => {
+        data.local[SCRATCHPAD_COLLECTION] = request.result ? [request.result] : [];
+        remaining -= 1;
+        if (remaining === 0 && !failed) reconcile();
+      };
+    }
     accept("outbox", tx.objectStore("syncOutbox").getAll());
     accept("meta", tx.objectStore("syncMeta").getAll());
     accept("conflicts", tx.objectStore("syncConflicts").getAll());
@@ -5164,9 +5238,11 @@ export function completeSyncSnapshot(snapshotId, revision, compactedAt = 0, base
         const replacementBaseByKey = new Map();
         if (replacementBase && typeof replacementBase === "object") {
           for (const [collection, rows] of Object.entries(replacementBase)) {
-            if (!SYNC_COLLECTIONS.has(collection) || !Array.isArray(rows)) continue;
+            if (!Array.isArray(rows)) continue;
             for (const record of rows) {
-              if (record?.id != null) replacementBaseByKey.set(syncRecordKey(collection, record.id), record);
+              if (record?.id != null && isSyncAllowedTarget(collection, record.id)) {
+                replacementBaseByKey.set(syncRecordKey(collection, record.id), record);
+              }
             }
           }
         }
@@ -5175,9 +5251,11 @@ export function completeSyncSnapshot(snapshotId, revision, compactedAt = 0, base
           .map((entry) => [entry.key, String(entry.operationId)]));
         const localByKey = new Map();
 
-        for (const collection of names) {
+        for (const collection of Object.keys(data.local)) {
           for (const record of data.local[collection]) {
-            localByKey.set(syncRecordKey(collection, record.id), { collection, record });
+            if (isSyncAllowedTarget(collection, record?.id)) {
+              localByKey.set(syncRecordKey(collection, record.id), { collection, record });
+            }
           }
         }
 
@@ -5446,7 +5524,8 @@ export function queueSyncSnapshot() {
     ["examPapers", getAllExamPapers],
     ["examQuestions", getAllExamQuestions],
     ["examAttempts", getAllExamAttempts],
-    ["errorLogEntries", getAllErrorLogEntries]
+    ["errorLogEntries", getAllErrorLogEntries],
+    [SCRATCHPAD_COLLECTION, () => getJournal(SCRATCHPAD_RECORD_ID).then((r) => (r ? [r] : []))]
   ];
   return Promise.all(sources.map(([, getter]) => getter())).then((collections) => {
     const names = sources.map(([name]) => name);

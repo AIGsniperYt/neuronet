@@ -166,6 +166,62 @@
       letter-spacing: 0.1em;
       text-transform: uppercase;
     }
+    .journal-folder-row {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-bottom: 2px;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      transition: background .15s ease, border-color .15s ease;
+    }
+    .journal-folder-row:hover { background: rgba(var(--overlay-rgb), 0.05); }
+    .journal-folder-row.active {
+      background: rgba(var(--accent-rgb), 0.09);
+      border-color: rgba(var(--accent-rgb), 0.22);
+    }
+    .journal-folder-open {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 8px;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      font-size: 0.82rem;
+      text-align: left;
+      cursor: pointer;
+    }
+    .journal-folder-open > span:first-of-type {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .journal-folder-count {
+      margin-left: auto;
+      flex: 0 0 auto;
+      color: rgba(var(--text-rgb), 0.42);
+      font-size: 0.67rem;
+    }
+    .journal-folder-rename {
+      flex: 0 0 auto;
+      width: 28px;
+      height: 28px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: rgba(var(--text-rgb), 0.5);
+      cursor: pointer;
+    }
+    .journal-folder-rename:hover {
+      color: inherit;
+      background: rgba(var(--overlay-rgb), 0.08);
+    }
+    .journal-folder-all .journal-folder-open { font-weight: 600; }
     .journal-item {
       width: 100%;
       display: flex;
@@ -400,6 +456,7 @@
         <div class="journal-list-actions">
           <button id="journalNewNoteBtn" class="journal-btn" type="button">+ Note</button>
           <button id="journalNewFolderBtn" class="journal-btn" type="button">+ Folder</button>
+          <button id="journalQuickCaptureBtn" class="journal-btn" type="button" title="Save a quick capture into inbox/YYYY/MM/DD/">+ Capture</button>
         </div>
         <div id="journalListMeta" class="journal-list-meta"></div>
       </div>

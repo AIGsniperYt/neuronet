@@ -2,6 +2,7 @@ import {
   getAllNodes, getAllQuotes, getAllCues, getAllCards, getAllHeaps,
   getAllDecks, getAllSubjects, getAllTasks, getAllCommitments, getAllTopics,
   getAllExamPapers, getAllExamQuestions, getAllExamAttempts, getAllErrorLogEntries,
+  getJournal,
   getSyncOutbox, getSyncQueueView, acknowledgeSyncOperation, saveSyncConflict,
   applyRemoteSyncChanges, getSyncCursor, getSyncState, setSyncState,
   queueSyncSnapshot, getSyncConflicts,
@@ -352,7 +353,8 @@ export async function getLocalSyncRecordCount() {
     getAllNodes(), getAllQuotes(), getAllCues(), getAllCards(),
     getAllHeaps(), getAllDecks(), getAllSubjects(), getAllTasks(), getAllCommitments(),
     getAllTopics(),
-    getAllExamPapers(), getAllExamQuestions(), getAllExamAttempts(), getAllErrorLogEntries()
+    getAllExamPapers(), getAllExamQuestions(), getAllExamAttempts(), getAllErrorLogEntries(),
+    getJournal("scratchpad").then((r) => (r ? [r] : [])).catch(() => [])
   ]);
   return collections.reduce((count, rows) => count + (rows || []).length, 0);
 }
