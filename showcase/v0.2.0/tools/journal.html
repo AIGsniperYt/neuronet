@@ -1,0 +1,532 @@
+<!--
+  Journal — Mode-aware writing surface:
+  - Desktop app (with native filesystem bridge + chosen home folder):
+    lossless local Markdown workspace (entries/YYYY/MM/YYYY-MM-DD.md, folders,
+    root notes, inbox). Never uploads journal files or paths to the cloud.
+  - Desktop app (no home chosen yet): onboarding card explaining the home
+    folder + option to write in the scratchpad immediately.
+  - Browser (no native bridge): single fixed scratchpad note.
+-->
+<div id="journalTool" class="journal-tool">
+  <style>
+    #journalTool {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      color: var(--text-main);
+      font-family: var(--font-ui, "Source Sans 3", Inter, system-ui, -apple-system, "Segoe UI", sans-serif);
+      background: transparent;
+    }
+    #journalTool .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+    #journalTool [hidden] { display: none !important; }
+    .journal-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--glass-border);
+      background: var(--glass-surface);
+      backdrop-filter: blur(var(--glass-blur));
+    }
+    .journal-heading h1 {
+      margin: 0;
+      color: var(--accent);
+      font-size: 1.45rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+    .journal-heading p {
+      margin: 4px 0 0;
+      color: var(--text-muted);
+      font-size: var(--text-sm, 0.86rem);
+      max-width: 58ch;
+    }
+    .journal-head-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .journal-mode-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--glass-border);
+      background: rgba(var(--overlay-rgb), 0.04);
+      color: var(--text-muted);
+      font-size: 0.72rem;
+      font-weight: 600;
+    }
+    .journal-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 36px;
+      padding: 6px 12px;
+      border: 1px solid var(--glass-border);
+      border-radius: 10px;
+      background: rgba(var(--overlay-rgb), 0.04);
+      color: var(--text-main);
+      font: inherit;
+      font-size: var(--text-sm, 0.84rem);
+      cursor: pointer;
+      transition: background .15s ease, border-color .15s ease, color .15s ease;
+    }
+    .journal-btn:hover { background: rgba(var(--overlay-rgb), 0.09); border-color: rgba(var(--accent-rgb), 0.28); }
+    .journal-btn.primary {
+      color: var(--accent);
+      border-color: rgba(var(--accent-rgb), 0.35);
+      background: rgba(var(--accent-rgb), 0.1);
+    }
+    .journal-btn.primary:hover { background: rgba(var(--accent-rgb), 0.16); }
+    .journal-btn.icon-only { padding: 6px 10px; min-width: 36px; }
+    .journal-btn.danger:hover { color: #ff8a8a; border-color: rgba(255, 120, 120, 0.35); }
+
+    .journal-body {
+      flex: 1 1 auto;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 300px minmax(0, 1fr);
+      overflow: hidden;
+    }
+    #journalTool[data-mode="browser-scratchpad"] .journal-body,
+    #journalTool[data-mode="desktop-onboarding"] .journal-body {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .journal-list-pane {
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--glass-border);
+      background: rgba(var(--overlay-rgb), 0.02);
+    }
+    .journal-list-tools {
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      border-bottom: 1px solid rgba(var(--overlay-rgb), 0.08);
+    }
+    .journal-search-row { display: flex; gap: 6px; align-items: center; }
+    .journal-search {
+      flex: 1 1 auto;
+      min-width: 0;
+      height: 36px;
+      padding: 0 10px;
+      border: 1px solid var(--glass-border);
+      border-radius: 10px;
+      background: rgba(var(--overlay-rgb), 0.04);
+      color: var(--text-main);
+      font: inherit;
+      font-size: var(--text-sm, 0.84rem);
+    }
+    .journal-search:focus { outline: none; border-color: rgba(var(--accent-rgb), 0.45); }
+    .journal-list-actions {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .journal-list-actions .journal-btn {
+      min-height: 30px;
+      padding: 4px 10px;
+      font-size: 0.76rem;
+    }
+    .journal-list-meta {
+      padding: 0 2px;
+      color: var(--text-muted);
+      font-size: var(--text-xs, 0.74rem);
+    }
+    .journal-list {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 8px;
+    }
+    .journal-tree {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .journal-tree-row {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      min-height: 31px;
+      padding-left: calc(4px + var(--depth, 0) * 14px);
+      border: 1px solid transparent;
+      border-radius: 8px;
+      transition: background .15s ease, border-color .15s ease;
+    }
+    .journal-tree-row:hover { background: rgba(var(--overlay-rgb), 0.05); }
+    .journal-tree-row.active {
+      background: rgba(var(--accent-rgb), 0.09);
+      border-color: rgba(var(--accent-rgb), 0.22);
+    }
+    .journal-tree-main {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 29px;
+      padding: 4px 6px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      font-size: 0.82rem;
+      text-align: left;
+      cursor: pointer;
+    }
+    .journal-tree-main:focus-visible {
+      outline: 1px solid rgba(var(--accent-rgb), 0.5);
+      outline-offset: -1px;
+    }
+    .journal-tree-chevron {
+      flex: 0 0 12px;
+      width: 12px;
+      height: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(var(--text-rgb), 0.42);
+      font-size: 0.58rem;
+      transition: transform .14s ease;
+    }
+    .journal-tree-chevron.open { transform: rotate(90deg); }
+    .journal-tree-chevron.empty { visibility: hidden; }
+    .journal-tree-spacer { visibility: hidden; }
+    .journal-folder-icon {
+      flex: 0 0 15px;
+      width: 15px;
+      text-align: center;
+      color: rgba(var(--accent-rgb), 0.72);
+      font-size: 0.78rem;
+    }
+    .journal-file-icon {
+      flex: 0 0 15px;
+      width: 15px;
+      text-align: center;
+      color: var(--accent);
+      font-size: 0.82rem;
+      opacity: 0.86;
+    }
+    .journal-tree-row.active .journal-file-icon { opacity: 1; }
+    .journal-tree-name {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .journal-tree-file .journal-tree-name { color: rgba(var(--text-rgb), 0.86); }
+    .journal-tree-file.active .journal-tree-name {
+      color: var(--text-main);
+      font-weight: 600;
+    }
+    .journal-tree-ext {
+      margin-left: 1px;
+      color: rgba(var(--text-rgb), 0.38);
+      font-size: 0.68rem;
+      letter-spacing: 0.01em;
+    }
+    .journal-folder-count {
+      flex: 0 0 auto;
+      min-width: 1.5em;
+      text-align: right;
+      color: rgba(var(--text-rgb), 0.42);
+      font-size: 0.67rem;
+    }
+    .journal-folder-rename {
+      flex: 0 0 auto;
+      width: 26px;
+      height: 26px;
+      margin-right: 2px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: rgba(var(--text-rgb), 0.5);
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity .15s ease, background .15s ease, color .15s ease;
+    }
+    .journal-tree-row:hover .journal-folder-rename,
+    .journal-tree-row:focus-within .journal-folder-rename { opacity: 1; }
+    .journal-folder-rename:hover {
+      color: inherit;
+      background: rgba(var(--overlay-rgb), 0.08);
+    }
+    @media (hover: none) {
+      .journal-folder-rename { opacity: 0.55; }
+    }
+    .journal-empty-list {
+      padding: 24px 14px;
+      color: var(--text-muted);
+      font-size: 0.86rem;
+      line-height: 1.5;
+      text-align: center;
+    }
+
+    .journal-onboarding {
+      max-width: 560px;
+      margin: 40px auto;
+      padding: 28px;
+      border: 1px solid var(--glass-border);
+      border-radius: 16px;
+      background: var(--glass-surface);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .journal-onboarding h2 { margin: 0; font-size: 1.25rem; color: var(--accent); }
+    .journal-onboarding p { margin: 0; color: var(--text-muted); font-size: 0.92rem; line-height: 1.5; }
+    .journal-onboarding ul { margin: 0; padding-left: 18px; color: var(--text-main); font-size: 0.88rem; line-height: 1.55; }
+    .journal-onboarding-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+
+    .journal-conflict {
+      margin: 10px 16px 0;
+      padding: 10px 12px;
+      border: 1px solid rgba(255, 180, 70, 0.45);
+      border-radius: 10px;
+      background: rgba(255, 180, 70, 0.1);
+      color: var(--text-main);
+      font-size: 0.84rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .journal-conflict-actions { display: flex; gap: 6px; }
+
+    .journal-editor-pane {
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .journal-editor-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px;
+      border-bottom: 1px solid rgba(var(--overlay-rgb), 0.08);
+    }
+    .journal-editor-meta {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .journal-editor-meta .when {
+      color: var(--text-main);
+      font-size: var(--text-sm, 0.86rem);
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .journal-editor-meta .stats {
+      color: rgba(var(--text-rgb), 0.5);
+      font-size: var(--text-xs, 0.74rem);
+    }
+    .journal-editor-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .journal-prompt-bar {
+      padding: 6px 18px 0;
+      display: flex;
+      align-items: center;
+    }
+    .journal-prompt-toggle {
+      padding: 2px 0;
+      border: 0;
+      background: transparent;
+      color: rgba(var(--text-rgb), 0.35);
+      font: inherit;
+      font-size: 0.72rem;
+      cursor: pointer;
+    }
+    .journal-prompt-toggle:hover { color: rgba(var(--text-rgb), 0.6); }
+    .journal-prompt {
+      margin: 4px 18px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px 10px;
+      border: 1px dashed rgba(var(--accent-rgb), 0.18);
+      border-radius: 10px;
+      background: rgba(var(--accent-rgb), 0.03);
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      line-height: 1.4;
+    }
+    .journal-prompt-text { flex: 1 1 auto; }
+    .journal-prompt-text em { color: rgba(var(--text-rgb), 0.5); font-style: normal; font-size: 0.74rem; }
+    .journal-prompt-actions { display: flex; gap: 4px; flex: 0 0 auto; }
+    .journal-chip {
+      padding: 3px 8px;
+      border: 1px solid rgba(var(--overlay-rgb), 0.12);
+      border-radius: 999px;
+      background: transparent;
+      color: var(--text-muted);
+      font: inherit;
+      font-size: 0.72rem;
+      cursor: pointer;
+    }
+    .journal-chip:hover { border-color: rgba(var(--accent-rgb), 0.28); color: var(--accent); }
+    .journal-editor-host {
+      flex: 1 1 auto;
+      min-height: 0;
+      padding: 8px 12px 16px;
+      overflow: hidden;
+    }
+    .journal-editor-host .mdedit { height: 100%; border: 0; background: transparent; }
+    .journal-editor-host .mdedit-cols { height: 100%; }
+    .journal-editor-host .mdedit-bar { padding: 4px 0 8px; }
+    .journal-editor-host .mdedit-scroll { padding: 10px 2px 24px; }
+    .journal-status {
+      padding: 6px 16px 8px;
+      color: rgba(var(--text-rgb), 0.5);
+      font-size: 0.74rem;
+      min-height: 1.2em;
+    }
+    .journal-mode-note {
+      padding: 8px 16px;
+      border-top: 1px solid rgba(var(--overlay-rgb), 0.08);
+      color: rgba(var(--text-rgb), 0.45);
+      font-size: 0.72rem;
+    }
+
+    @media (max-width: 860px) {
+      .journal-body { grid-template-columns: 1fr; }
+      .journal-list-pane {
+        max-height: 36vh;
+        border-right: 0;
+        border-bottom: 1px solid var(--glass-border);
+      }
+      .journal-head { padding: 14px; }
+      .journal-heading p { display: none; }
+    }
+  </style>
+
+  <div class="journal-head">
+    <div class="journal-heading">
+      <h1>Journal</h1>
+      <p id="journalSubtitle">A private place to think out loud — reflections, realisations, and clean Markdown you own.</p>
+    </div>
+    <div class="journal-head-actions">
+      <span id="journalModeBadge" class="journal-mode-badge"></span>
+      <button id="journalHomeBtn" class="journal-btn" type="button" hidden title="Choose or change NeuroNet's local home folder">
+        <i class="fa-solid fa-folder-open" aria-hidden="true"></i>
+        <span>Home folder</span>
+      </button>
+      <button id="journalNewBtn" class="journal-btn primary" type="button" hidden>
+        <i class="fa-solid fa-feather-pointed" aria-hidden="true"></i>
+        <span>New entry</span>
+      </button>
+    </div>
+  </div>
+
+  <div id="journalOnboarding" class="journal-onboarding" hidden>
+    <h2 id="journalOnboardingTitle">Choose NeuroNet's home folder</h2>
+    <p id="journalOnboardingSummary"></p>
+    <ul id="journalOnboardingBullets"></ul>
+    <div class="journal-onboarding-actions">
+      <button id="journalOnboardingChooseBtn" class="journal-btn primary" type="button">
+        <i class="fa-solid fa-folder-open" aria-hidden="true"></i>
+        <span>Choose home folder</span>
+      </button>
+      <button id="journalOnboardingScratchpadBtn" class="journal-btn" type="button">
+        Use scratchpad for now
+      </button>
+    </div>
+  </div>
+
+  <div id="journalBody" class="journal-body">
+    <aside id="journalListPane" class="journal-list-pane" aria-label="Journal files">
+      <div class="journal-list-tools">
+        <div class="journal-search-row">
+          <label class="sr-only" for="journalSearch">Search files</label>
+          <input id="journalSearch" class="journal-search" type="search" placeholder="Search files…" autocomplete="off" />
+          <button id="journalRefreshBtn" class="journal-btn icon-only" type="button" title="Refresh folder">
+            <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>
+          </button>
+          <button id="journalCollapseBtn" class="journal-btn icon-only" type="button" title="Collapse all folders" aria-label="Collapse all folders">
+            <i class="fa-solid fa-compress" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div class="journal-list-actions">
+          <button id="journalNewNoteBtn" class="journal-btn" type="button">+ Note</button>
+          <button id="journalNewFolderBtn" class="journal-btn" type="button">+ Folder</button>
+          <button id="journalQuickCaptureBtn" class="journal-btn" type="button" title="Save a quick capture into inbox/YYYY/MM/DD/">+ Capture</button>
+        </div>
+        <div id="journalListMeta" class="journal-list-meta"></div>
+      </div>
+      <div id="journalList" class="journal-list"></div>
+    </aside>
+
+    <section class="journal-editor-pane" aria-label="Journal editor">
+      <div class="journal-editor-head">
+        <div class="journal-editor-meta">
+          <div id="journalWhen" class="when"></div>
+          <div id="journalStats" class="stats"></div>
+        </div>
+        <div class="journal-editor-actions">
+          <button id="journalRenameBtn" class="journal-btn" type="button" hidden title="Rename this file">
+            <i class="fa-solid fa-pen" aria-hidden="true"></i>
+            <span>Rename</span>
+          </button>
+          <button id="journalClearScratchpadBtn" class="journal-btn danger" type="button" hidden title="Clear scratchpad text">
+            <i class="fa-solid fa-eraser" aria-hidden="true"></i>
+            <span>Clear</span>
+          </button>
+          <button id="journalDisconnectBtn" class="journal-btn" type="button" hidden title="Disconnect home folder (files stay on disk)">
+            Disconnect
+          </button>
+        </div>
+      </div>
+
+      <div id="journalConflict" class="journal-conflict" hidden role="alert">
+        <span>This file changed outside NeuroNet since you opened it.</span>
+        <div class="journal-conflict-actions">
+          <button id="journalConflictReloadBtn" class="journal-btn" type="button">Reload from disk</button>
+          <button id="journalConflictOverwriteBtn" class="journal-btn danger" type="button">Keep mine</button>
+        </div>
+      </div>
+
+      <div class="journal-prompt-bar">
+        <button id="journalPromptToggle" class="journal-prompt-toggle" type="button">Prompt</button>
+      </div>
+      <div id="journalPrompt" class="journal-prompt" data-open="false" hidden>
+        <div class="journal-prompt-text"><em>Idea:</em> <span id="journalPromptText"></span></div>
+        <div class="journal-prompt-actions">
+          <button id="journalPromptUse" class="journal-chip" type="button">Insert</button>
+          <button id="journalPromptShuffle" class="journal-chip" type="button" title="Another">Another</button>
+          <button id="journalPromptDismiss" class="journal-chip" type="button" title="Close">×</button>
+        </div>
+      </div>
+
+      <div id="journalEditorHost" class="journal-editor-host"></div>
+      <div id="journalStatus" class="journal-status" aria-live="polite"></div>
+      <div id="journalModeNote" class="journal-mode-note"></div>
+    </section>
+  </div>
+</div>

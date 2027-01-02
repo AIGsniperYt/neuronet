@@ -1,0 +1,1556 @@
+<div id="tasksTool">
+  <style>
+    #tasksTool {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      color: var(--text-main);
+      font-family: var(--font-ui, "Source Sans 3", Inter, system-ui, -apple-system, "Segoe UI", sans-serif);
+    }
+
+    #tasksHeader {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 16px;
+      background: var(--glass-surface);
+      backdrop-filter: blur(var(--glass-blur));
+      border-bottom: 1px solid var(--glass-border);
+    }
+
+    #tasksHeader h1 {
+      margin: 0;
+      color: var(--accent);
+      font-size: 1.5rem;
+      font-weight: 600;
+    }
+
+    #tasksSubtitle {
+      margin: 4px 0 0;
+      color: var(--text-muted);
+      font-size: var(--text-base, 0.92rem);
+    }
+
+    .tasks-head-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .tasks-meta {
+      color: var(--text-muted);
+      font-size: var(--text-sm, 0.87rem);
+      white-space: nowrap;
+    }
+
+    .tasks-ghost-btn,
+    .tasks-add-btn,
+    .tasks-filter-btn {
+      font: inherit;
+      font-size: var(--text-base, 0.92rem);
+      border-radius: 999px;
+      cursor: pointer;
+      transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease, transform 0.16s ease;
+    }
+
+    .tasks-ghost-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 14px;
+      border: 1px solid rgba(var(--overlay-rgb), 0.12);
+      background: rgba(var(--overlay-rgb), 0.04);
+      color: var(--text-main);
+    }
+
+    .tasks-ghost-btn:hover:not(:disabled) {
+      border-color: rgba(var(--accent-rgb), 0.45);
+      background: rgba(var(--accent-rgb), 0.08);
+      color: var(--accent);
+    }
+
+    .tasks-ghost-btn:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+
+    .tasks-soon {
+      padding: 1px 7px;
+      border: 1px solid rgba(var(--accent-rgb), 0.3);
+      border-radius: 999px;
+      color: var(--accent);
+      font-size: var(--text-xs, 0.72rem);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    #tasksContent {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    #tasksContent > * {
+      width: 100%;
+      max-width: 980px;
+      margin-inline: auto;
+    }
+
+    .tasks-quick-add {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px;
+      border: 1px solid var(--glass-border);
+      border-radius: 16px;
+      background: linear-gradient(135deg, var(--panel-strong), var(--panel-bg));
+    }
+
+    .tasks-quick-title {
+      width: 100%;
+    }
+
+    .tasks-edit-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: rgba(var(--accent-rgb), 0.08);
+      border: 1px solid rgba(var(--accent-rgb), 0.18);
+      color: var(--text-main);
+      font-size: var(--text-sm, 0.84rem);
+    }
+    .tasks-edit-banner[hidden] { display: none !important; }
+    .tasks-quick-add.is-editing {
+      border-color: rgba(var(--accent-rgb), 0.28);
+      box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.08);
+    }
+
+    .tasks-quick-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .tasks-quick-row > .tasks-field {
+      flex: 1 1 150px;
+      min-width: 120px;
+    }
+
+    .tasks-quick-row-primary > .tasks-quick-title {
+      flex: 1 1 280px;
+      min-width: 0;
+    }
+
+    .tasks-quick-row-secondary {
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .tasks-repeat-pills {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .tasks-pill {
+      padding: 7px 12px;
+      border: 1px solid rgba(var(--overlay-rgb), 0.12);
+      border-radius: 999px;
+      background: var(--field-surface);
+      color: var(--text-muted);
+      font: inherit;
+      font-size: var(--text-sm, 0.84rem);
+      cursor: pointer;
+      transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+      white-space: nowrap;
+    }
+
+    .tasks-pill:hover {
+      border-color: rgba(var(--accent-rgb), 0.35);
+      color: var(--text-main);
+    }
+
+    .tasks-pill.active {
+      border-color: rgba(var(--overlay-rgb), 0.22);
+      background: rgba(var(--overlay-rgb), 0.1);
+      color: var(--text-main);
+      font-weight: 600;
+    }
+
+    .tasks-quick-row-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+      flex-wrap: wrap;
+    }
+
+    .tasks-quick-row > .tasks-estimate-field {
+      flex: 0 1 120px;
+      min-width: 110px;
+    }
+
+    .tasks-quick-row > .tasks-add-btn {
+      flex: 0 0 auto;
+    }
+
+    .tasks-quick-add [hidden] { display: none; }
+
+    .tasks-estimate-field {
+      position: relative;
+      display: block;
+      min-width: 0;
+    }
+
+    .tasks-estimate-field .tasks-field {
+      padding-right: 38px;
+    }
+
+    .tasks-estimate-suffix {
+      position: absolute;
+      right: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      font-size: var(--text-xs, 0.75rem);
+      pointer-events: none;
+    }
+
+    .task-estimate-hint {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin: 6px 0 0;
+      color: var(--text-muted);
+      font-size: var(--text-xs, 0.75rem);
+      line-height: 1.4;
+    }
+    .task-estimate-hint i {
+      font-size: 0.7rem;
+      opacity: 0.75;
+    }
+    .tasks-link-btn {
+      border: 0;
+      background: transparent;
+      color: var(--accent);
+      font: inherit;
+      font-size: inherit;
+      padding: 0;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      white-space: nowrap;
+    }
+    .tasks-link-btn:hover { opacity: 0.85; }
+
+    .tasks-field {
+      width: 100%;
+      min-width: 0;
+      padding: 10px 12px;
+      border: 1px solid rgba(var(--overlay-rgb), 0.12);
+      border-radius: 10px;
+      background: var(--field-surface);
+      color: var(--text-main);
+      font: inherit;
+      font-size: max(16px, var(--text-base, 0.92rem));
+    }
+
+    .tasks-field::placeholder { color: var(--text-muted); }
+    .tasks-field:focus,
+    .tasks-ghost-btn:focus-visible,
+    .tasks-add-btn:focus-visible,
+    .tasks-filter-btn:focus-visible,
+    .tasks-weekday:focus-visible,
+    .task-check:focus-visible,
+    .task-icon-btn:focus-visible,
+    .task-title-btn:focus-visible {
+      outline: 2px solid rgba(var(--accent-rgb), 0.45);
+      outline-offset: 1px;
+    }
+
+    .tasks-field[type="date"],
+    .tasks-field[type="datetime-local"],
+    .tasks-field[type="time"] { color-scheme: dark; }
+    .tasks-field option { background: var(--panel-bg); color: var(--text-main); }
+
+    .tasks-add-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 10px 18px;
+      border: 1px solid rgba(var(--accent-rgb), 0.45);
+      background: linear-gradient(130deg, rgba(var(--accent-rgb), 0.24), rgba(var(--accent-rgb), 0.11));
+      color: var(--text-main);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .tasks-add-btn:hover {
+      transform: translateY(-1px);
+      background: linear-gradient(130deg, rgba(var(--accent-rgb), 0.32), rgba(var(--accent-rgb), 0.18));
+    }
+
+    #tasksToolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 2px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(var(--overlay-rgb), 0.08);
+    }
+
+    .tasks-filters {
+      display: inline-flex;
+      gap: 3px;
+      padding: 3px;
+      border: 1px solid var(--glass-border);
+      border-radius: 999px;
+      background: transparent;
+    }
+
+    .tasks-filter-btn {
+      padding: 6px 14px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+    }
+
+    .tasks-filter-btn:hover { color: var(--text-main); }
+
+    .tasks-filter-btn.active {
+      border-color: transparent;
+      background: rgba(var(--overlay-rgb), 0.1);
+      color: var(--text-main);
+      font-weight: 600;
+    }
+
+    .tasks-filter-subject {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-muted);
+      font-size: var(--text-sm, 0.87rem);
+    }
+
+    .tasks-filter-subject .tasks-field {
+      width: auto;
+      min-width: 190px;
+      padding: 7px 10px;
+      border-radius: 9px;
+    }
+
+    .tasks-repeat-options {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 2px 2px 0;
+    }
+
+    .tasks-repeat-options[hidden],
+    .tasks-weekdays[hidden],
+    .tasks-more-options[hidden],
+    .tasks-more-field[hidden],
+    .tasks-fixed-pair[hidden] { display: none; }
+
+    .tasks-more-toggle {
+      padding: 8px 12px;
+      white-space: nowrap;
+    }
+
+    .tasks-more-toggle.active {
+      border-color: rgba(var(--accent-rgb), 0.45);
+      background: rgba(var(--accent-rgb), 0.1);
+      color: var(--accent);
+    }
+
+    .tasks-more-toggle .fa-chevron-down {
+      transition: transform 0.16s ease;
+      font-size: 0.8em;
+    }
+
+    .tasks-more-toggle.active .fa-chevron-down {
+      transform: rotate(180deg);
+    }
+
+    .tasks-more-options {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 12px 2px 2px;
+      border-top: 1px solid rgba(var(--overlay-rgb), 0.08);
+    }
+
+    .tasks-more-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(220px, 1fr));
+      gap: 10px 14px;
+    }
+
+    .tasks-more-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .tasks-more-field-inline {
+      flex: 1 1 180px;
+    }
+
+    .tasks-more-label {
+      color: var(--text-muted);
+      font-size: var(--text-sm, 0.84rem);
+      font-weight: 500;
+    }
+
+    .tasks-more-optional {
+      font-weight: 400;
+      color: var(--text-muted);
+    }
+
+    .tasks-more-fixed {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(var(--overlay-rgb), 0.08);
+    }
+
+    .tasks-more-fixed-head {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .tasks-fixed-pair {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tasks-fixed-pair .tasks-field {
+      width: auto;
+      min-width: 150px;
+    }
+
+    .tasks-fixed-sep {
+      color: var(--text-muted);
+      font-size: var(--text-sm, 0.84rem);
+    }
+
+    .tasks-weekdays {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .tasks-weekday {
+      min-width: 40px;
+      padding: 6px 8px;
+      border: 1px solid rgba(var(--overlay-rgb), 0.12);
+      border-radius: 8px;
+      background: var(--field-surface);
+      color: var(--text-muted);
+      font: inherit;
+      font-size: var(--text-sm, 0.84rem);
+      cursor: pointer;
+      transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+    }
+
+    .tasks-weekday:hover {
+      border-color: rgba(var(--accent-rgb), 0.35);
+      color: var(--text-main);
+    }
+
+    .tasks-weekday.active {
+      border-color: rgba(var(--accent-rgb), 0.5);
+      background: rgba(var(--accent-rgb), 0.16);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .tasks-until {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--text-muted);
+      font-size: var(--text-sm, 0.84rem);
+    }
+
+    .tasks-until .tasks-field {
+      width: auto;
+      min-width: 145px;
+      padding: 7px 9px;
+      border-radius: 9px;
+    }
+
+    .tasks-repeat-hint {
+      color: var(--text-muted);
+      font-size: var(--text-sm, 0.84rem);
+    }
+
+    .tasks-status {
+      min-height: 1.2em;
+      color: var(--accent);
+      font-size: var(--text-sm, 0.87rem);
+    }
+
+    .tasks-status:empty { display: none; }
+
+    .tasks-status.error { color: #ff8c8c; }
+
+    .tasks-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .tasks-group-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 4px 2px 0;
+      color: var(--text-muted);
+      font-size: var(--text-xs, 0.75rem);
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+    }
+
+    .tasks-group-title .tasks-group-count {
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(var(--overlay-rgb), 0.07);
+      color: var(--text-muted);
+      font-size: var(--text-xs, 0.72rem);
+      letter-spacing: 0;
+    }
+
+    .tasks-group-title.overdue { color: #ff9c9c; }
+
+    .tasks-group-list {
+      overflow: hidden;
+      border: 1px solid var(--glass-border);
+      border-radius: 14px;
+      background: linear-gradient(135deg, var(--panel-strong), var(--panel-bg));
+    }
+
+    .task-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px 14px;
+      border-top: 1px solid rgba(var(--overlay-rgb), 0.06);
+    }
+
+    .task-row:first-child { border-top: 0; }
+
+    .task-row:hover { background: rgba(var(--overlay-rgb), 0.03); }
+
+    .task-check {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      margin-top: 1px;
+      padding: 0;
+      border: 1.5px solid rgba(var(--text-rgb), 0.3);
+      border-radius: 50%;
+      background: transparent;
+      color: transparent;
+      font-size: 0.72rem;
+      cursor: pointer;
+      transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+    }
+
+    .task-check:hover {
+      border-color: var(--accent);
+      color: rgba(var(--accent-rgb), 0.45);
+    }
+
+    .task-row.done .task-check {
+      border-color: var(--accent);
+      background: rgba(var(--accent-rgb), 0.18);
+      color: var(--accent);
+    }
+
+    .task-body {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .task-title-btn {
+      align-self: flex-start;
+      max-width: 100%;
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--text-main);
+      font: inherit;
+      font-size: var(--text-md, 1rem);
+      line-height: 1.35;
+      text-align: left;
+      cursor: text;
+      overflow-wrap: anywhere;
+    }
+
+    .task-title-btn:hover { color: var(--accent); }
+
+    .task-title-static {
+      align-self: flex-start;
+      max-width: 100%;
+      color: var(--text-main);
+      font-size: var(--text-md, 1rem);
+      line-height: 1.35;
+      overflow-wrap: anywhere;
+    }
+
+    .task-row.done .task-title-btn {
+      color: var(--text-muted);
+      text-decoration: line-through;
+    }
+
+    .task-row.done .task-title-static {
+      color: var(--text-muted);
+      text-decoration: line-through;
+    }
+
+    .task-meta {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px 10px;
+    }
+
+    .task-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 0;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: var(--text-xs, 0.76rem);
+      white-space: nowrap;
+    }
+
+    .task-chip.subject {
+      color: rgba(var(--text-rgb), 0.8);
+      font-weight: 500;
+    }
+
+    .task-chip.classroom { color: var(--info-soft); }
+
+    .task-chip.overdue {
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: rgba(255, 107, 107, 0.12);
+      color: #e26d6d;
+    }
+
+    .task-chip.repeat { color: var(--text-muted); }
+
+    .task-chip.done { color: var(--accent); }
+
+    .task-chip.skipped,
+    .task-chip.paused { color: var(--text-muted); }
+
+    .task-chip.primary {
+      color: var(--accent);
+      border-color: rgba(var(--accent-rgb), 0.35);
+      background: rgba(var(--accent-rgb), 0.08);
+    }
+
+    .task-chip.estimate { color: var(--text-muted); }
+    .task-chip.effort { color: var(--text-muted); }
+    .task-chip.tracked { color: var(--text-muted); }
+
+    .tasks-notes-input {
+      resize: vertical;
+      min-height: 72px;
+      line-height: 1.45;
+    }
+    .tasks-more-notes, .tasks-more-links {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(var(--overlay-rgb), 0.08);
+    }
+
+    .tasks-more-field-full { grid-column: 1 / -1; }
+    .tasks-topic-picker { display: flex; flex-direction: column; gap: 6px; }
+    .tasks-topic-picker[hidden] { display: none; }
+    .tasks-topic-picker-list { display: flex; flex-wrap: wrap; gap: 6px 10px; min-height: 0; }
+    .tasks-topic-option {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-main);
+      font-size: var(--text-sm, 0.84rem);
+      cursor: pointer;
+    }
+    .tasks-topic-option input { margin: 0; accent-color: var(--accent); }
+    .tasks-topic-empty { color: var(--text-muted); font-size: var(--text-sm, 0.84rem); }
+    .task-chip.topic {
+      border-color: rgba(var(--accent-rgb), 0.18);
+      background: rgba(var(--accent-rgb), 0.06);
+      color: var(--text-muted);
+      max-width: 100%;
+    }
+    .tasks-links-list { display: flex; flex-direction: column; gap: 6px; }
+    .tasks-links-list:empty { display: none; }
+    .tasks-link-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      border: 1px solid rgba(var(--overlay-rgb), 0.08);
+      border-radius: 8px;
+      background: rgba(var(--overlay-rgb), 0.02);
+      min-width: 0;
+    }
+    .tasks-link-row a {
+      color: var(--text-main);
+      text-decoration: none;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+      flex: 1;
+    }
+    .tasks-link-row a:hover { text-decoration: underline; }
+    .tasks-link-url {
+      color: var(--text-muted);
+      font-size: var(--text-xs, 0.75rem);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 40%;
+    }
+    .tasks-link-remove {
+      flex: 0 0 auto;
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 6px;
+      font: inherit;
+    }
+    .tasks-link-remove:hover { color: #ff8c8c; background: rgba(255,107,107,0.08); }
+    .tasks-link-add {
+      display: grid;
+      grid-template-columns: minmax(0, 180px) minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: center;
+    }
+    .task-notes {
+      margin: 4px 0 0;
+      color: var(--text-muted);
+      font-size: var(--text-sm, 0.84rem);
+      line-height: 1.4;
+      white-space: pre-line;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      overflow-wrap: anywhere;
+    }
+    .task-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 10px;
+      margin-top: 4px;
+    }
+    .task-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--text-muted);
+      font-size: var(--text-xs, 0.78rem);
+      text-decoration: none;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .task-link:hover { color: var(--text-main); text-decoration: underline; }
+    .task-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .tasks-subtasks-list { display: flex; flex-direction: column; gap: 6px; }
+    .tasks-subtasks-list:empty { display: none; }
+    .tasks-subtask-add {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: center;
+    }
+    .tasks-subtask-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 8px;
+      border: 1px solid rgba(var(--overlay-rgb), 0.08);
+      border-radius: 8px;
+      background: rgba(var(--overlay-rgb), 0.02);
+      min-width: 0;
+    }
+    .tasks-subtask-row input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      background: transparent;
+      color: var(--text-main);
+      font: inherit;
+      padding: 4px 0;
+    }
+    .tasks-subtask-row input[type="text"]:focus { outline: none; }
+    .tasks-subtask-remove {
+      flex: 0 0 auto;
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 4px 6px;
+      border-radius: 6px;
+      font: inherit;
+    }
+    .tasks-subtask-remove:hover { color: #ff8c8c; background: rgba(255,107,107,0.08); }
+
+    .tasks-subtask-mode {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .tasks-progress-editor[hidden],
+    #tasksQuickChecklistMode[hidden] { display: none !important; }
+    .tasks-progress-editor {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .tasks-progress-hint { margin: 0; }
+    .tasks-progress-fields {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+    }
+    .tasks-progress-fields .tasks-more-field { flex: 1 1 160px; }
+
+    .tasks-import-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px;
+      border: 1px solid rgba(var(--accent-rgb), 0.18);
+      border-radius: 10px;
+      background: rgba(var(--accent-rgb), 0.05);
+    }
+    .tasks-import-panel[hidden] { display: none !important; }
+    .tasks-import-summary {
+      margin: 0;
+      color: var(--text-main);
+      font-size: var(--text-sm, 0.84rem);
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
+    .tasks-import-preview {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: var(--text-xs, 0.78rem);
+      line-height: 1.4;
+      overflow-wrap: anywhere;
+    }
+    .tasks-import-preview[hidden] { display: none; }
+    .tasks-import-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .tasks-import-actions .tasks-add-btn,
+    .tasks-import-actions .tasks-ghost-btn { padding: 8px 12px; }
+
+    .tasks-subtask-row textarea.tasks-subtask-title-input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      background: transparent;
+      color: var(--text-main);
+      font: inherit;
+      padding: 4px 0;
+      resize: none;
+      overflow: hidden;
+      line-height: 1.4;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .tasks-subtask-row textarea.tasks-subtask-title-input:focus { outline: none; }
+
+    .task-subtask-item span {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+
+    .task-progress {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+      min-width: 0;
+    }
+    .task-progress-open {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 2px 0;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+      min-width: 0;
+      border-radius: 8px;
+    }
+    .task-progress-open:hover .task-progress-text { color: var(--text-main); }
+    .task-progress-open:focus-visible { outline: 2px solid rgba(var(--accent-rgb), 0.45); outline-offset: 2px; }
+    .task-progress-ring {
+      width: 32px;
+      height: 32px;
+      flex: 0 0 auto;
+      display: inline-block;
+    }
+    .task-progress-ring-svg { width: 32px; height: 32px; display: block; }
+    .task-progress-ring-track {
+      fill: none;
+      stroke: rgba(var(--overlay-rgb), 0.12);
+      stroke-width: 3;
+    }
+    .task-progress-ring-fill {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 3;
+      stroke-linecap: round;
+      transform: rotate(-90deg);
+      transform-origin: 16px 16px;
+      transition: stroke-dashoffset 0.16s ease;
+    }
+    .task-progress-ring-text {
+      fill: var(--text-main);
+      font-size: 8px;
+      font-weight: 700;
+      text-anchor: middle;
+      dominant-baseline: central;
+    }
+    .task-progress-text {
+      color: var(--text-muted);
+      font-size: var(--text-sm, 0.84rem);
+      line-height: 1.3;
+      white-space: nowrap;
+    }
+    .task-progress-log {
+      padding: 4px 0;
+      font-size: var(--text-xs, 0.76rem);
+    }
+    .task-progress-stepper {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .task-progress-step {
+      min-width: 30px;
+      padding: 4px 7px;
+      border: 1px solid rgba(var(--overlay-rgb), 0.14);
+      border-radius: 8px;
+      background: var(--field-surface-soft);
+      color: var(--text-muted);
+      font: inherit;
+      font-size: var(--text-xs, 0.76rem);
+      font-weight: 600;
+      line-height: 1.2;
+      cursor: pointer;
+      transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+    }
+    .task-progress-step:hover:not(:disabled) {
+      border-color: rgba(var(--accent-rgb), 0.4);
+      background: rgba(var(--accent-rgb), 0.1);
+      color: var(--text-main);
+    }
+    .task-progress-step:focus-visible {
+      outline: 2px solid rgba(var(--accent-rgb), 0.45);
+      outline-offset: 2px;
+    }
+    .task-progress-step:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+
+    .tasks-progress-dialog .modal-content { max-width: 420px; }
+    .tasks-progress-dialog-modes {
+      display: inline-flex;
+      gap: 6px;
+      margin: 0 0 16px;
+      flex-wrap: wrap;
+    }
+    .tasks-progress-dialog .tasks-more-field { gap: 8px; }
+    .tasks-progress-dialog .modal-actions { margin-top: 18px; }
+
+    .task-subtasks {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-top: 6px;
+    }
+    .task-subtasks-progress {
+      color: var(--text-muted);
+      font-size: var(--text-xs, 0.76rem);
+    }
+    .task-subtask-item {
+      display: inline-flex;
+      align-items: flex-start;
+      gap: 8px;
+      color: var(--text-main);
+      font-size: var(--text-sm, 0.84rem);
+      cursor: pointer;
+    }
+    .task-subtask-item input[type="checkbox"] {
+      margin-top: 2px;
+      accent-color: var(--accent);
+    }
+    .task-subtask-item.done span {
+      color: var(--text-muted);
+      text-decoration: line-through;
+    }
+    .task-chip.later { color: var(--accent); border-color: rgba(var(--accent-rgb), 0.35); background: rgba(var(--accent-rgb), 0.08); }
+    .task-chip.later-count { color: var(--text-muted); }
+    .tasks-later[hidden] { display: none; }
+    .tasks-later-note { margin: 0; padding: 0 12px 8px; color: var(--text-muted); font-size: var(--text-sm, 0.84rem); }
+    .tasks-later-list { padding-bottom: 12px; }
+
+    @media (max-width: 600px) {
+      .tasks-subtask-add { grid-template-columns: 1fr; }
+    }
+
+    .task-chip.fixed-slot {
+      color: rgba(var(--text-rgb), 0.86);
+    }
+
+    .task-row-actions {
+      flex: 0 0 auto;
+      display: inline-flex;
+      gap: 2px;
+      opacity: 0.45;
+      transition: opacity 0.16s ease;
+    }
+
+    .task-row:hover .task-row-actions,
+    .task-row:focus-within .task-row-actions { opacity: 1; }
+
+    .task-row.is-selected {
+      border-color: rgba(var(--accent-rgb), 0.42);
+      background: rgba(var(--accent-rgb), 0.06);
+      box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.16);
+    }
+    .task-row.is-working { border-left: 3px solid rgba(var(--accent-rgb), 0.7); }
+    .task-chip.focus-now { color: var(--accent); border-color: rgba(var(--accent-rgb), 0.35); background: rgba(var(--accent-rgb), 0.1); }
+    .task-focus-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed rgba(var(--overlay-rgb), 0.12);
+    }
+    .task-focus-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 11px;
+      border: 1px solid rgba(var(--overlay-rgb), 0.14);
+      border-radius: 9px;
+      background: rgba(var(--overlay-rgb), 0.04);
+      color: var(--text-main);
+      font: inherit;
+      font-size: var(--text-sm, 0.82rem);
+      cursor: pointer;
+    }
+    .task-focus-btn:hover { border-color: rgba(var(--accent-rgb), 0.4); color: var(--accent); background: rgba(var(--accent-rgb), 0.08); }
+    .task-focus-btn.primary { border-color: rgba(var(--accent-rgb), 0.35); background: rgba(var(--accent-rgb), 0.1); color: var(--accent); font-weight: 600; }
+    .task-focus-btn i { font-size: 0.85em; }
+
+    .task-icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border: 1px solid transparent;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+
+    .task-icon-btn:hover {
+      border-color: rgba(var(--accent-rgb), 0.35);
+      background: rgba(var(--accent-rgb), 0.08);
+      color: var(--accent);
+    }
+
+    .task-icon-btn.danger:hover {
+      border-color: rgba(255, 107, 107, 0.4);
+      background: rgba(255, 107, 107, 0.1);
+      color: #ff8c8c;
+    }
+
+    .tasks-empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 48px 20px;
+      border: 1px dashed var(--glass-border);
+      border-radius: 16px;
+      color: var(--text-muted);
+      text-align: center;
+    }
+
+    .tasks-empty i {
+      color: rgba(var(--accent-rgb), 0.55);
+      font-size: 1.6rem;
+    }
+
+    .tasks-empty p {
+      margin: 0;
+      color: var(--text-main);
+      font-size: var(--text-md, 1rem);
+    }
+
+    .tasks-empty span { font-size: var(--text-sm, 0.87rem); }
+
+    .tasks-note {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin: 2px 0 8px;
+      color: var(--text-muted);
+      font-size: var(--text-xs, 0.78rem);
+      line-height: 1.5;
+    }
+
+    .tasks-note i { margin-top: 2px; color: rgba(var(--accent-rgb), 0.6); }
+
+    .tasks-recurring {
+      border: 1px solid var(--glass-border);
+      border-radius: 14px;
+      background: rgba(var(--overlay-rgb), 0.018);
+      overflow: hidden;
+    }
+
+    .tasks-recurring summary {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 14px;
+      color: var(--text-muted);
+      font-size: var(--text-sm, 0.87rem);
+      font-weight: 600;
+      cursor: pointer;
+      list-style: none;
+    }
+
+    .tasks-recurring summary::-webkit-details-marker { display: none; }
+    .tasks-recurring summary:hover { color: var(--text-main); }
+
+    .tasks-recurring-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .tasks-recurring-title i { color: rgba(120, 200, 255, 0.85); }
+
+    .tasks-recurring-count {
+      margin-left: auto;
+      padding: 1px 8px;
+      border-radius: 999px;
+      background: rgba(var(--overlay-rgb), 0.07);
+      color: var(--text-muted);
+      font-size: var(--text-xs, 0.74rem);
+      font-weight: 400;
+    }
+
+    .tasks-recurring-chevron {
+      color: var(--text-muted);
+      font-size: 0.75em;
+      transition: transform 0.16s ease;
+    }
+
+    .tasks-recurring[open] .tasks-recurring-chevron { transform: rotate(180deg); }
+
+    .tasks-recurring-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 0 12px 12px;
+    }
+
+    .tasks-recurring-empty {
+      padding: 8px 2px 4px;
+      color: var(--text-muted);
+      font-size: var(--text-sm, 0.87rem);
+    }
+
+    .commitment-card {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+      padding: 12px;
+      border: 1px solid var(--glass-border);
+      border-radius: 12px;
+      background: var(--field-surface-soft);
+    }
+
+    .commitment-card.paused { opacity: 0.7; }
+    .commitment-card.editing {
+      border-color: rgba(var(--accent-rgb), 0.28);
+      box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.08);
+    }
+
+    .commitment-card-main {
+      flex: 1;
+      min-width: 220px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .commitment-card-head {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .commitment-card-head h3 {
+      margin: 0;
+      color: var(--text-main);
+      font-size: var(--text-md, 1rem);
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    .commitment-card-stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 12px;
+      color: var(--text-muted);
+      font-size: var(--text-sm, 0.84rem);
+    }
+
+    .commitment-missed { color: #ff9c9c; }
+
+    .commitment-card-actions {
+      display: flex;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .commitment-card-actions .tasks-ghost-btn {
+      padding: 6px 10px;
+      font-size: var(--text-sm, 0.84rem);
+    }
+
+    .commitment-card-actions .danger {
+      border-color: rgba(255, 107, 107, 0.3);
+      color: #ff9c9c;
+    }
+
+
+    @media (max-width: 600px) {
+      #tasksHeader { padding: 12px; }
+      #tasksContent { padding: 12px; }
+      .tasks-quick-row > .tasks-field,
+      .tasks-quick-row > .tasks-estimate-field { flex-basis: 100%; }
+      .tasks-quick-row-actions { width: 100%; margin-left: 0; justify-content: space-between; }
+      .tasks-link-add { grid-template-columns: 1fr; }
+      .tasks-link-url { display: none; }
+      .tasks-quick-row-actions .tasks-add-btn { flex: 1; }
+      .tasks-more-grid { grid-template-columns: 1fr; }
+      .tasks-fixed-pair { flex-direction: column; align-items: stretch; }
+      .tasks-fixed-sep { display: none; }
+      .tasks-filter-subject { width: 100%; }
+      .tasks-filter-subject .tasks-field { flex: 1; min-width: 0; }
+      .task-row { padding: 11px 12px; }
+    }
+  </style>
+
+  <header id="tasksHeader">
+    <div>
+      <h1><span class="tool-reference" title="Tasks tool"><i class="fa-solid fa-list-check" aria-hidden="true"></i><code>Tasks</code></span> Tool</h1>
+      <p id="tasksSubtitle">Schoolwork, revision and assignments in one list.</p>
+    </div>
+    <div class="tasks-head-actions">
+      <span id="tasksMeta" class="tasks-meta"></span>
+    </div>
+  </header>
+
+  <div id="tasksContent">
+    <form id="tasksQuickAdd" class="tasks-quick-add" autocomplete="off">
+      <div id="tasksQuickEditBanner" class="tasks-edit-banner" hidden>
+        <span id="tasksQuickEditLabel">Editing repeat</span>
+        <button type="button" id="tasksQuickCancelEdit" class="tasks-link-btn">Cancel</button>
+      </div>
+      <input id="tasksQuickTitle" class="tasks-field tasks-quick-title" type="text" maxlength="200" placeholder="Add a task — e.g. Finish Macbeth essay" aria-label="Task title">
+
+      <div class="tasks-quick-row tasks-quick-row-secondary">
+        <div class="tasks-repeat-pills" role="radiogroup" aria-label="Repeats">
+          <button type="button" class="tasks-pill active" data-repeat="none" aria-pressed="true">One-off</button>
+          <button type="button" class="tasks-pill" data-repeat="daily" aria-pressed="false">Every day</button>
+          <button type="button" class="tasks-pill" data-repeat="weekly" aria-pressed="false">Chosen days</button>
+          <input type="hidden" id="tasksQuickRepeat" value="none">
+        </div>
+        <div class="tasks-quick-row-actions">
+          <button type="button" id="tasksQuickMoreToggle" class="tasks-ghost-btn tasks-more-toggle" aria-pressed="false" aria-expanded="false" aria-controls="tasksQuickMore">
+            <i class="fa-solid fa-chevron-down" aria-hidden="true"></i> <span>More options</span>
+          </button>
+          <button type="button" id="tasksQuickCancelEditBtn" class="tasks-ghost-btn" hidden>Cancel</button>
+          <button class="tasks-add-btn" type="submit" id="tasksQuickSubmitBtn"><i class="fa-solid fa-plus" aria-hidden="true" id="tasksQuickSubmitIcon"></i> <span id="tasksQuickSubmitLabel">Add task</span></button>
+        </div>
+      </div>
+
+      <div id="tasksQuickRepeatOptions" class="tasks-repeat-options" hidden>
+        <span class="tasks-more-label">Repeat on</span>
+        <div id="tasksQuickWeekdays" class="tasks-weekdays" role="group" aria-label="Repeat weekdays"></div>
+        <span id="tasksQuickRepeatHint" class="tasks-repeat-hint"></span>
+      </div>
+
+      <div id="tasksQuickMore" class="tasks-more-options" hidden>
+        <div class="tasks-more-grid">
+          <label class="tasks-more-field" id="tasksQuickDueWrap">
+            <span class="tasks-more-label">Due date</span>
+            <input id="tasksQuickDue" class="tasks-field" type="date" aria-label="Due date">
+          </label>
+          <label class="tasks-more-field" id="tasksQuickEndWrap" hidden>
+            <span class="tasks-more-label">Repeat until</span>
+            <input id="tasksQuickEnd" class="tasks-field" type="date" aria-label="Repeat until">
+          </label>
+          <label class="tasks-more-field">
+            <span class="tasks-more-label">Priority</span>
+            <label style="display:flex;align-items:center;gap:8px;min-height:40px;">
+              <input id="tasksQuickPrimary" type="checkbox" aria-label="Mark as primary">
+              <span>Primary</span>
+            </label>
+          </label>
+          <label class="tasks-more-field">
+            <span class="tasks-more-label">Effort level</span>
+            <select id="tasksQuickEffort" class="tasks-field" aria-label="Effort level">
+              <option value="">Not set</option>
+              <option value="low">Low effort</option>
+              <option value="medium">Medium effort</option>
+              <option value="high">High effort</option>
+            </select>
+          </label>
+          <label class="tasks-more-field">
+            <span class="tasks-more-label">Estimated duration</span>
+            <div class="tasks-estimate-field">
+              <input id="tasksQuickEstimate" class="tasks-field" type="number" min="1" step="1" inputmode="numeric" placeholder="Minutes" aria-label="Estimated duration in minutes">
+              <span class="tasks-estimate-suffix" aria-hidden="true">min</span>
+            </div>
+          </label>
+          <label class="tasks-more-field">
+            <span class="tasks-more-label">Subject</span>
+            <select id="tasksQuickSubject" class="tasks-field" aria-label="Subject"></select>
+          </label>
+
+          <div class="tasks-more-field tasks-more-field-full tasks-topic-picker" id="tasksQuickTopicField">
+            <span class="tasks-more-label">Topics <span class="tasks-more-optional">(optional)</span></span>
+            <div id="tasksQuickTopicList" class="tasks-topic-picker-list" aria-label="Topics for this task"></div>
+            <span id="tasksQuickTopicEmpty" class="tasks-topic-empty" hidden>No topics for this subject yet.</span>
+          </div>
+        </div>
+
+        <div class="tasks-more-fixed">
+          <div class="tasks-more-fixed-head">
+            <span class="tasks-more-label">Fixed time slot <span class="tasks-more-optional">(optional)</span></span>
+            <span id="tasksQuickFixedHint" class="tasks-repeat-hint">Optional. Add any start/end date or time you know.</span>
+          </div>
+          <div id="tasksQuickFixedOnce" class="tasks-fixed-pair tasks-fixed-pair-once">
+            <label class="tasks-more-field tasks-more-field-inline">
+              <span class="tasks-more-label">Start date</span>
+              <input id="tasksQuickFixedStartDate" class="tasks-field" type="date" aria-label="Fixed start date">
+            </label>
+            <label class="tasks-more-field tasks-more-field-inline">
+              <span class="tasks-more-label">Start time</span>
+              <input id="tasksQuickFixedStartTimeOnce" class="tasks-field" type="time" aria-label="Fixed start time">
+            </label>
+            <label class="tasks-more-field tasks-more-field-inline">
+              <span class="tasks-more-label">End date</span>
+              <input id="tasksQuickFixedEndDate" class="tasks-field" type="date" aria-label="Fixed end date">
+            </label>
+            <label class="tasks-more-field tasks-more-field-inline">
+              <span class="tasks-more-label">End time</span>
+              <input id="tasksQuickFixedEndTimeOnce" class="tasks-field" type="time" aria-label="Fixed end time">
+            </label>
+          </div>
+          <div id="tasksQuickFixedRepeat" class="tasks-fixed-pair" hidden>
+            <label class="tasks-more-field tasks-more-field-inline">
+              <span class="tasks-more-label">Start time</span>
+              <input id="tasksQuickFixedStartTime" class="tasks-field" type="time" aria-label="Fixed start time">
+            </label>
+            <span class="tasks-fixed-sep" aria-hidden="true">to</span>
+            <label class="tasks-more-field tasks-more-field-inline">
+              <span class="tasks-more-label">End time</span>
+              <input id="tasksQuickFixedEndTime" class="tasks-field" type="time" aria-label="Fixed end time">
+            </label>
+          </div>
+        </div>
+
+        <div class="tasks-more-notes">
+          <label class="tasks-more-field">
+            <span class="tasks-more-label">Notes <span class="tasks-more-optional">(optional)</span></span>
+            <textarea id="tasksQuickNotes" class="tasks-field tasks-notes-input" rows="3" maxlength="4000" placeholder="Add a note or context..." aria-label="Notes"></textarea>
+          </label>
+        </div>
+
+        <div class="tasks-more-links">
+          <div class="tasks-more-fixed-head">
+            <span class="tasks-more-label">Links <span class="tasks-more-optional">(optional)</span></span>
+            <span class="tasks-repeat-hint">Add a source or reference (https://).</span>
+          </div>
+          <div id="tasksQuickLinksList" class="tasks-links-list"></div>
+          <div class="tasks-link-add">
+            <input id="tasksQuickLinkLabel" class="tasks-field" type="text" maxlength="120" placeholder="Label (optional)" aria-label="Link label">
+            <input id="tasksQuickLinkUrl" class="tasks-field" type="url" maxlength="2000" placeholder="https://..." aria-label="Link URL">
+            <button type="button" id="tasksQuickLinkAdd" class="tasks-ghost-btn">Add link</button>
+          </div>
+        </div>
+
+        <div class="tasks-more-links" id="tasksQuickSubtasksBlock">
+          <div class="tasks-more-fixed-head">
+            <span class="tasks-more-label">Subtasks <span class="tasks-more-optional">(optional)</span></span>
+            <span class="tasks-repeat-hint" id="tasksQuickSubtasksHint">Break a task into small steps.</span>
+          </div>
+
+          <div class="tasks-subtask-mode" role="group" aria-label="Subtask mode">
+            <button type="button" class="tasks-pill active" data-subtask-mode="checklist" aria-pressed="true">Checklist</button>
+            <button type="button" class="tasks-pill" data-subtask-mode="progress" aria-pressed="false">Repeated progress</button>
+          </div>
+
+          <div id="tasksQuickChecklistMode">
+            <div id="tasksQuickSubtasksList" class="tasks-subtasks-list"></div>
+            <div id="tasksQuickSubtaskImportPanel" class="tasks-import-panel" hidden></div>
+            <div class="tasks-subtask-add">
+              <input id="tasksQuickSubtaskInput" class="tasks-field" type="text" maxlength="4000" placeholder="Add a subtask..." aria-label="Subtask title">
+              <button type="button" id="tasksQuickSubtaskAdd" class="tasks-ghost-btn">Add subtask</button>
+            </div>
+          </div>
+
+          <div id="tasksQuickProgressMode" class="tasks-progress-editor" hidden>
+            <p class="tasks-repeat-hint tasks-progress-hint">Track a big repeated job without creating every step.</p>
+            <div class="tasks-progress-fields">
+              <label class="tasks-more-field tasks-more-field-inline">
+                <span class="tasks-more-label">Unit</span>
+                <input id="tasksQuickProgressUnit" class="tasks-field" type="text" maxlength="24" placeholder="pages" aria-label="Progress unit">
+              </label>
+              <label class="tasks-more-field tasks-more-field-inline">
+                <span class="tasks-more-label">Target</span>
+                <input id="tasksQuickProgressTotal" class="tasks-field" type="number" min="1" step="1" inputmode="numeric" placeholder="300" aria-label="Progress target">
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </form>
+
+    <div id="tasksToolbar">
+      <div id="tasksFilters" class="tasks-filters" role="group" aria-label="Filter tasks">
+        <button type="button" class="tasks-filter-btn" data-filter="all">All</button>
+        <button type="button" class="tasks-filter-btn active" data-filter="open">Open</button>
+        <button type="button" class="tasks-filter-btn" data-filter="focus" title="Primary, today, and overdue work">Focus</button>
+        <button type="button" class="tasks-filter-btn" data-filter="done">Done</button>
+      </div>
+      <label class="tasks-filter-subject">
+        <span>Subject</span>
+        <select id="tasksSubjectFilter" class="tasks-field" aria-label="Filter by subject"></select>
+      </label>
+    </div>
+
+    <div id="tasksStatus" class="tasks-status" role="status" aria-live="polite"></div>
+    <div id="tasksList" class="tasks-list"></div>
+
+    <details id="tasksLater" class="tasks-later tasks-recurring" hidden>
+      <summary>
+        <span class="tasks-recurring-title"><i class="fa-solid fa-clock" aria-hidden="true"></i>Later</span>
+        <span id="tasksLaterCount" class="tasks-recurring-count">0</span>
+        <i class="fa-solid fa-chevron-down tasks-recurring-chevron" aria-hidden="true"></i>
+      </summary>
+      <p class="tasks-later-note">Out of sight until its return date. Due dates bring tasks back sooner.</p>
+      <div id="tasksLaterList" class="tasks-group-list tasks-later-list"></div>
+    </details>
+
+    <details id="tasksRecurring" class="tasks-recurring">
+      <summary>
+        <span class="tasks-recurring-title"><i class="fa-solid fa-rotate" aria-hidden="true"></i>Recurring commitments</span>
+        <span id="tasksRecurringCount" class="tasks-recurring-count">0</span>
+        <i class="fa-solid fa-chevron-down tasks-recurring-chevron" aria-hidden="true"></i>
+      </summary>
+      <div id="tasksRecurringList" class="tasks-recurring-list"></div>
+    </details>
+
+    <p class="tasks-note">
+      <i class="fa-solid fa-graduation-cap" aria-hidden="true"></i>
+      <span>Google Classroom connection is planned for a later pass. This list is local-only for now — tasks travel with your JSON backup.</span>
+    </p>
+  </div>
+
+  <div id="tasksProgressDialog" class="modal-overlay tasks-progress-dialog" style="display:none" aria-hidden="true">
+    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="tasksProgressDialogTitle">
+      <h3 id="tasksProgressDialogTitle" class="modal-title">Log progress</h3>
+      <p id="tasksProgressDialogSummary" class="modal-desc"></p>
+      <div class="tasks-progress-dialog-modes" role="group" aria-label="Check-in mode">
+        <button type="button" class="tasks-pill active" data-progress-mode="add" aria-pressed="true">Add</button>
+        <button type="button" class="tasks-pill" data-progress-mode="set" aria-pressed="false">Set to</button>
+      </div>
+      <label class="tasks-more-field" for="tasksProgressDialogInput">
+        <span id="tasksProgressDialogInputLabel" class="tasks-more-label">How many more?</span>
+        <input id="tasksProgressDialogInput" class="tasks-field" type="number" min="1" step="1" inputmode="numeric" autocomplete="off">
+      </label>
+      <div class="modal-actions">
+        <button type="button" id="tasksProgressDialogCancel" class="btn">Cancel</button>
+        <button type="button" id="tasksProgressDialogConfirm" class="btn primary">Log progress</button>
+      </div>
+    </div>
+  </div>
+</div>
