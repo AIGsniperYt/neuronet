@@ -793,8 +793,8 @@ export async function initJournalTool(deps = {}) {
       if (!ok) return;
     }
     setEditorValue("");
-    await flushScratchpadSave();
-    setStatus("Scratchpad cleared");
+    const cleared = await flushScratchpadSave();
+    if (cleared) setStatus("Scratchpad cleared");
   });
   el.promptToggle?.addEventListener("click", () => {
     promptDismissed = !promptDismissed;
