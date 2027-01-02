@@ -48,7 +48,11 @@ Do not regenerate or hand-edit existing historical snapshot folders during a
 migration/cleanup. To update or add a snapshot, use the workflow (below) or a
 deliberate rebuild.
 
-## How to add / update a snapshot (new version)
+## Automatic release snapshots
+
+Pushing a tag matching `v*` or publishing a GitHub Release automatically snapshots that tag into `showcase/<tag>/` (for example, `v0.2.0`) as part of the Pages workflow. The snapshot uses the tag as its version folder, is committed back to `main`, and is deployed with the gallery. If a release is published for a tag that already has a snapshot, the duplicate snapshot step is skipped.
+
+## How to add / update a snapshot manually
 
 Use GitHub Actions (no local checkout required):
 
@@ -98,8 +102,9 @@ reloads once. It never overwrites existing data. If a snapshot branch has its ow
 
 ## Release tags
 
-Tags mark source commits (immutable). A tag push does not deploy Pages. To publish
-a playable snapshot for a tag, run the workflow manually with `ref=<tag>`.
+Tags mark source commits (immutable). Pushing a `v*` tag or publishing a release
+automatically creates that tag's showcase snapshot. Tag pushes that do not match
+`v*` do not create snapshots; use the manual workflow with `ref=<tag>` for those.
 
 ## Files
 

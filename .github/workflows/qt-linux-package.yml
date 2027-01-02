@@ -306,8 +306,11 @@ jobs:
         run: |
           set -euo pipefail
           started_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          main_sha="$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)"
 
-          gh workflow run pages.yml --ref main --field ref=main
+          # Deploy the updated APT repository without creating another snapshot;
+          # release tags and releases already snapshot the app automatically.
+          gh workflow run pages.yml --ref main
 
           run_id=""
           for attempt in $(seq 1 30); do
@@ -318,7 +321,7 @@ jobs:
                 --event workflow_dispatch \
                 --limit 20 \
                 --json databaseId,createdAt,headSha \
-                --jq "[.[] | select(.createdAt >= \"$started_at\" and .headSha == \"$GITHUB_SHA\")] | sort_by(.createdAt) | last | .databaseId // empty"
+                --jq "[.[] | select(.createdAt >= \"$started_at\" and .headSha == \"$main_sha\")] | sort_by(.createdAt) | last | .databaseId // empty"
             )"
 
             [ -n "$run_id" ] && break
